@@ -23,3 +23,8 @@ test("a list may start at zero, and a quote opening the note keeps its indent", 
   expect(plainText("0. a\n1. b")).toBe("0. a\n1. b\n");
   expect(plainText("> - q\n> - r")).toBe("  - q\n  - r\n");
 });
+
+test("a picture stored in echo becomes a marker; one on the web keeps its address", () => {
+  expect(plainText("![](img:0b9c2f4e-1a2b-4c3d-8e9f-0a1b2c3d4e5f)")).toBe("[picture]\n");
+  expect(plainText("![a cat](https://x.y/cat.png)")).toBe("a cat (https://x.y/cat.png)\n");
+});

@@ -1075,6 +1075,29 @@ Three things readers asked for while using it, in one pass.
   copy is made; headings, emphasis, highlights, links, lists, quotes, code and tables map to Word's
   own. The desktop writes bytes for it, which is the `fs:allow-write-file` capability.
 
+### Pictures in notes
+Paste or drop a picture into the writing surface and it goes into the note.
+
+- **Shrunk before it is kept** (`apps/web/shared/lib/shrink.ts`): no side over 1600px, WebP at 0.8;
+  where WebKit cannot write WebP it is JPEG on white. A picture that needed no shrinking and is
+  already smaller than the re-encode is kept as it came. Measured in headless Chromium: a 4000x3000
+  noisy JPEG of 6.96MB stored at 1600x1200 and 474KB — noise is the worst case for any codec.
+- **Kept apart from the words.** Table `images` (migration `0009`), bytes as `bytea` with the
+  stored width and height. The note holds `![](img:<id>)` and nothing else of it.
+- **An id is not a word.** `withoutImages` (`@echo/core`) takes the references out of what the
+  title, the embeddings, the temporal parse, the phrase model, the vocabulary, the excerpts and the
+  list rows read. The full-text index still sees `img` and the id's hex — a search for those finds
+  notes with pictures.
+- **Let go when nothing points at them.** `images.sweep()` runs once as the app opens and deletes
+  every picture over a day old that no note's text contains. Never during a session: a picture
+  pasted into words not yet saved, or in a note Ctrl Z is about to bring back, has no note pointing
+  at it for a while — and the day covers a second tab reading a snapshot without the newest note.
+- A paste that carries words as well as a picture (a spreadsheet cell, a stretch of a web page)
+  pastes the words.
+- **Copies carry them.** Markdown inlines each picture as a data URL, Word embeds it (converted to
+  JPEG when stored as WebP, which Word cannot read), plain text writes `[picture]`.
+- Only the writing surface takes pictures. The composer does not, yet.
+
 ## In progress
 - **E2's simpler-mode half is unverified.** Written, typechecked, and never driven — see above.
   Still open from Phase 5: whether projects should be their
@@ -1159,6 +1182,8 @@ Three things readers asked for while using it, in one pass.
 | 2026-08-26 | Tauri's Rust side is a window and nothing else | filesystem, notifications, tray and shortcuts arrive when a feature asks; the domain lives in the web app either way |
 | 2026-11-23 | Highlights written as `==words==` | what Obsidian, Typora and Bear already write, so pasted notes keep theirs; the note stays plain markdown |
 | 2026-11-23 | `.docx` through the `docx` package, imported on demand | a real Word file needs a zip writer and OOXML; hand-rolling either is more code to keep than the dependency, and it costs nothing until a copy is made |
+| 2026-11-23 | Pictures in their own table, referenced as `img:<id>` | the words stay words for every reader of them, and a note copied out of echo is still markdown |
+| 2026-11-23 | Unused pictures swept at open, by text match | a picture can be in several notes and in none for a moment; the notes' words are the only record that cannot drift |
 
 ## Open decisions
 - Rich editor engine for the post-MVP upgrade (Tiptap/ProseMirror vs BlockNote vs Lexical). Not

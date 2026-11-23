@@ -1,5 +1,6 @@
 "use client";
 
+import { withoutImages } from "@echo/core";
 import type { EmbedderStatus } from "@echo/embeddings";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DuplicateAlert } from "@/modules/intelligence/_components/duplicate-alert";
@@ -83,7 +84,7 @@ export const RelatedNotes = ({
                 </span>
               </span>
               <span className="mt-0.5 line-clamp-2 text-muted-foreground text-xs leading-5">
-                {note.content}
+                {withoutImages(note.content)}
               </span>
               {/* Why it is here beyond how close it reads. A percentage says how alike two notes
                   are; this says why one of them belongs — and it is checkable, which a score is not. */}

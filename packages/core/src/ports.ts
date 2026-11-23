@@ -5,6 +5,7 @@ import type {
   LearningEvent,
   Note,
   NoteCategory,
+  NoteImage,
   Observation,
   ObservationType,
   Task,
@@ -135,6 +136,17 @@ export interface ObservationRepository {
   recent(type: ObservationType, limit?: number): Promise<Observation[]>;
 }
 
+/** Pictures put into notes. Only the interface writes them; nothing here reads what they show. */
+export interface ImageRepository {
+  insert(image: NoteImage): Promise<void>;
+  get(id: string): Promise<NoteImage | null>;
+  /**
+   * Deletes every picture stored before `before` that no note refers to any more, archived ones
+   * included. Returns how many.
+   */
+  sweep(before: Date): Promise<number>;
+}
+
 export type Repositories = {
   notes: NoteRepository;
   folders: FolderRepository;
@@ -144,4 +156,5 @@ export type Repositories = {
   learning: LearningRepository;
   temporal: TemporalRepository;
   observations: ObservationRepository;
+  images: ImageRepository;
 };

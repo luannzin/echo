@@ -4,6 +4,7 @@ import { createCategoryRepository } from "./categories";
 import { createDatabase, type Database } from "./client";
 import { createEmbeddingRepository } from "./embeddings";
 import { createFolderRepository } from "./folders";
+import { createImageRepository } from "./images";
 import { createLearningRepository } from "./learning";
 import { migrate } from "./migrate";
 import { createNoteRepository } from "./notes";
@@ -42,6 +43,7 @@ export const openRepositories = async (
       learning: createLearningRepository(db),
       temporal: createTemporalRepository(db),
       observations: createObservationRepository(db),
+      images: createImageRepository(db),
     },
     lexical: createLexicalSearch(db),
   };

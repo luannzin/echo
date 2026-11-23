@@ -1,13 +1,18 @@
-import type { ExternalHyperlink, IRunOptions, Paragraph, Table, TextRun } from "docx";
+import { imageIdOf } from "@echo/core";
+import type { ExternalHyperlink, ImageRun, IRunOptions, Paragraph, Table, TextRun } from "docx";
 import type { Token, Tokens } from "marked";
-import { itemBlocks, lex, textOf } from "@/shared/lib/markdown";
+import { copy } from "@/shared/lib/i18n";
+import type { Picture } from "@/shared/lib/images";
+import { itemBlocks, lex, textOf, walk } from "@/shared/lib/markdown";
 
 /** The `docx` module, loaded on the first export rather than with the app: most notes never go to Word. */
 type Docx = typeof import("docx");
-type Run = TextRun | ExternalHyperlink;
+type Run = TextRun | ExternalHyperlink | ImageRun;
 type Style = Omit<IRunOptions, "text" | "children">;
 
 const MONO = "Courier New";
+/** A Letter or A4 page's text width at Word's default margins, in the pixels `ImageRun` counts in. */
+const PAGE_WIDTH = 600;
 /** Word's left indent is in twentieths of a point: 720 is half an inch, its own default list step. */
 const STEP = 720;
 
@@ -33,9 +38,31 @@ const runs = (docx: Docx, tokens: readonly Token[], style: Style = {}): Run[] =>
             ),
           }),
         ];
-      case "image":
-        // The picture lives wherever the note points; the document keeps where that is.
-        return [new docx.TextRun({ ...style, text: `${token.text || "image"} (${token.href})` })];
+      case "image": {
+        const picture = (token as Tokens.Generic).picture as Picture | undefined;
+        if (picture) {
+          const scale = Math.min(1, PAGE_WIDTH / picture.width);
+          return [
+            new docx.ImageRun({
+              type: picture.type,
+              data: picture.data,
+              transformation: {
+                width: Math.round(picture.width * scale),
+                height: Math.round(picture.height * scale),
+              },
+            }),
+          ];
+        }
+        // A picture echo no longer has, or one that lives on the web: the document says where.
+        return [
+          new docx.TextRun({
+            ...style,
+            text: imageIdOf(token.href)
+              ? `[${token.text || copy().editor.picture}]`
+              : `${token.text || token.href} (${token.href})`,
+          }),
+        ];
+      }
       case "br":
         return [new docx.TextRun({ ...style, break: 1 })];
       default:
@@ -150,8 +177,18 @@ const blocks = (docx: Docx, tokens: readonly Token[], quoted = false): (Paragrap
  * code and tables kept as Word's own, so the copy can be edited in Word or Google Docs as a document
  * rather than as text with asterisks in it.
  */
-export const wordDocument = async (markdown: string): Promise<Uint8Array> => {
+export const wordDocument = async (
+  markdown: string,
+  pictures: ReadonlyMap<string, Picture> = new Map(),
+): Promise<Uint8Array> => {
   const docx = await import("docx");
-  const document = new docx.Document({ sections: [{ children: blocks(docx, lex(markdown)) }] });
+  const tokens = lex(markdown);
+  // Each stored picture is hung on its own token, so the walk that builds the document finds it
+  // where it is drawn rather than having to be handed the map at every level.
+  walk(tokens, (token) => {
+    const id = token.type === "image" ? imageIdOf(token.href) : null;
+    if (id !== null) (token as Tokens.Generic).picture = pictures.get(id);
+  });
+  const document = new docx.Document({ sections: [{ children: blocks(docx, tokens) }] });
   return docx.Packer.pack(document, "uint8array");
 };

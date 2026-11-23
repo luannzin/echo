@@ -13,6 +13,7 @@ import {
   undo,
   undoableAt,
 } from "@/modules/editor/history";
+import { insertBlock } from "@/modules/editor/insert";
 import { toggleMark } from "@/modules/editor/mark";
 import { lineAtOffset } from "@/modules/editor/markdown";
 import { readPlace, writePlace } from "@/modules/editor/session";
@@ -21,7 +22,9 @@ import { SlashMenu } from "@/shared/_components/slash-menu";
 import { slashOptionId } from "@/shared/_components/slash-option";
 import { useCompletion } from "@/shared/lib/completion";
 import { copy } from "@/shared/lib/i18n";
+import { putImage } from "@/shared/lib/images";
 import { isFindChord, isMarkChord, isRedoChord, isUndoChord } from "@/shared/lib/shortcuts";
+import { picturesIn } from "@/shared/lib/shrink";
 import type { Filing, SlashCommand } from "@/shared/lib/slash";
 import { formatDue } from "@/shared/lib/time";
 import { useSlash } from "@/shared/lib/use-slash";
@@ -279,6 +282,38 @@ export const WritingSurface = ({
     [report],
   );
 
+  /**
+   * Pictures pasted or dropped into the note: each one shrunk, stored, and its reference written
+   * where the caret is *when it is ready* — read from the element then, not when the picture
+   * arrived, because the writer may have kept typing while it was being shrunk.
+   */
+  const addPictures = useCallback(
+    async (files: File[]) => {
+      for (const file of files) {
+        try {
+          const reference = await putImage(file);
+          const element = textarea.current;
+          if (!element) {
+            // The note was closed while the picture was being shrunk: say so, rather than drop it.
+            onNotice?.(copy().editor.imageFailed);
+            return;
+          }
+          const next = insertBlock(
+            element.value,
+            element.selectionStart,
+            element.selectionEnd,
+            reference,
+          );
+          edit(next.text, next.caret);
+          requestAnimationFrame(() => textarea.current?.setSelectionRange(next.caret, next.caret));
+        } catch {
+          onNotice?.(copy().editor.imageFailed);
+        }
+      }
+    },
+    [edit, onNotice],
+  );
+
   /** What echo makes of the argument being typed, said under the list before it is pressed. */
   const reading = useMemo(() => {
     const query = slash.query;
@@ -342,6 +377,25 @@ export const WritingSurface = ({
         }}
         // The page moving under a still caret is half of where the reader was.
         onScroll={remember}
+        onPaste={(event) => {
+          // A cell copied from a spreadsheet or a stretch of a web page carries a picture of
+          // itself beside the words. The words are what was meant.
+          if (event.clipboardData.getData("text/plain")) return;
+          const pictures = picturesIn(event.clipboardData);
+          if (pictures.length === 0) return;
+          event.preventDefault();
+          void addPictures(pictures);
+        }}
+        // Allowing the drop is what lets it happen at all; without it the browser opens the file.
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+        }}
+        onDrop={(event) => {
+          const pictures = picturesIn(event.dataTransfer);
+          if (pictures.length === 0) return;
+          event.preventDefault();
+          void addPictures(pictures);
+        }}
         onKeyDown={(event) => {
           // The menu answers first: while it is open, Enter is choosing from it.
           if (slash.onKeyDown(event)) return;

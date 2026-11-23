@@ -64,6 +64,13 @@
       "when": 1787766621060,
       "tag": "0008_low_thaddeus_ross",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795456343602,
+      "tag": "0009_special_selene",
+      "breakpoints": true
     }
   ]
 }

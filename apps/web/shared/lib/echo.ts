@@ -34,12 +34,16 @@ export const getEcho = (): Promise<EchoRuntime> => {
 };
 
 const open = async (): Promise<EchoRuntime> => {
-  const [{ createAnalyzer, createEcho }, { openBrowserRepositories }] = await Promise.all([
-    import("@echo/core"),
-    import("@echo/db/browser"),
-  ]);
+  const [{ createAnalyzer, createEcho, withoutImages }, { openBrowserRepositories }] =
+    await Promise.all([import("@echo/core"), import("@echo/db/browser")]);
   const { repositories, lexical } = await openBrowserRepositories();
   const echo = createEcho({ repositories });
+  // Pictures no note points at any more, let go before anything else is asked of the database —
+  // PGlite runs one query at a time, so this finishes before the first picture of this session
+  // can be stored.
+  void echo.images
+    .sweep()
+    .catch((cause) => console.error("[echo] unused pictures could not be swept:", cause));
   /**
    * Where the model runs is a fact about the engine, not a preference. WebKitGTK leaks tens of
    * megabytes per inference and never gives them back; the same model in the same loop is flat
@@ -80,8 +84,8 @@ const open = async (): Promise<EchoRuntime> => {
     .list({ limit: 1000 })
     .then((stored) => {
       for (const note of stored) {
-        phrases.learn(note.content);
-        vocabulary.learn(note.id, note.content);
+        phrases.learn(withoutImages(note.content));
+        vocabulary.learn(note.id, withoutImages(note.content));
       }
     })
     .catch((cause) => console.error("[echo] phrases could not be read:", cause));
@@ -110,15 +114,15 @@ const open = async (): Promise<EchoRuntime> => {
     // A deleted note's vector would go on matching questions about a note that is gone.
     if (event.type === "note.deleted") index.remove(event.noteId);
     if (event.type === "note.created") {
-      phrases.learn(event.note.content);
-      vocabulary.learn(event.note.id, event.note.content);
+      phrases.learn(withoutImages(event.note.content));
+      vocabulary.learn(event.note.id, withoutImages(event.note.content));
     }
     // The previous text goes back out first: an edited note must correct the counts, not double them.
     if (event.type === "note.updated") {
-      phrases.unlearn(event.previous.content);
-      phrases.learn(event.note.content);
-      vocabulary.unlearn(event.note.id, event.previous.content);
-      vocabulary.learn(event.note.id, event.note.content);
+      phrases.unlearn(withoutImages(event.previous.content));
+      phrases.learn(withoutImages(event.note.content));
+      vocabulary.unlearn(event.note.id, withoutImages(event.previous.content));
+      vocabulary.learn(event.note.id, withoutImages(event.note.content));
     }
   });
 

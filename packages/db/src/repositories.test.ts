@@ -172,3 +172,41 @@ test("deleting a note takes its tasks with it", async () => {
 
   expect(await echo.tasks.list()).toHaveLength(0);
 });
+
+test("a picture is kept while a note points at it, and swept once none does", async () => {
+  const { repositories } = await openRepositories();
+  // Pictures are only swept a day after they were stored, so this clock starts two days back.
+  let at = Date.now() - 2 * 24 * 60 * 60 * 1000;
+  const echo = createEcho({ repositories, now: () => new Date(at) });
+  const kept = await echo.images.add({
+    type: "image/webp",
+    width: 2,
+    height: 1,
+    bytes: new Uint8Array([1, 2, 3]),
+  });
+  const orphan = await echo.images.add({
+    type: "image/webp",
+    width: 1,
+    height: 1,
+    bytes: new Uint8Array([4]),
+  });
+  const note = await echo.notes.create({ content: `![](img:${kept.id})\nreceipt` });
+  at = Date.now();
+  const fresh = await echo.images.add({
+    type: "image/webp",
+    width: 1,
+    height: 1,
+    bytes: new Uint8Array([5]),
+  });
+
+  expect(await echo.images.sweep()).toBe(1);
+  expect((await echo.images.get(kept.id))?.bytes).toEqual(new Uint8Array([1, 2, 3]));
+  expect(await echo.images.get(orphan.id)).toBeNull();
+  // Pointed at by nothing yet, and too new to be called unused: another tab may be saving it.
+  expect(await echo.images.get(fresh.id)).not.toBeNull();
+  expect(note.title).toBe("receipt");
+
+  await echo.notes.update(note.id, { content: "receipt, picture removed" });
+  expect(await echo.images.sweep()).toBe(1);
+  expect(await echo.images.get(kept.id)).toBeNull();
+});

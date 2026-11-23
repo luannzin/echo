@@ -72,6 +72,11 @@ const memoryRepositories = (): Repositories => {
       lastSeen: async () => new Map(),
       recent: async () => [],
     },
+    images: {
+      insert: async () => {},
+      get: async () => null,
+      sweep: async () => 0,
+    },
     tasks: {
       insert: async (task) => task,
       update: async () => {

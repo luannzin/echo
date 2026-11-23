@@ -1,3 +1,4 @@
+import { withoutImages } from "@echo/core";
 import type { EmbedderStatus } from "@echo/embeddings";
 import type { SearchResult } from "@echo/search";
 import type { Note } from "@echo/types";
@@ -60,7 +61,7 @@ export const queryTerms = (query: string): string[] =>
  * body's opening when the match was semantic and no word matched at all.
  */
 export const excerpt = (note: Note, terms: string[]): string => {
-  const [, ...rest] = note.content.split("\n");
+  const [, ...rest] = withoutImages(note.content).split("\n");
   const body = rest.join(" ").trim();
   if (terms.length === 0 || body.length === 0) return body.slice(0, EXCERPT_LENGTH);
 

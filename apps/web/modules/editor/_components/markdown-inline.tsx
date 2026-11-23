@@ -1,4 +1,6 @@
+import { imageIdOf } from "@echo/core";
 import type { Token } from "marked";
+import { NoteImage } from "@/modules/editor/_components/note-image";
 
 /**
  * The inline half of the preview: what happens inside a paragraph, a heading or a list item.
@@ -61,7 +63,9 @@ export const MarkdownInline = ({ tokens }: { tokens: readonly Token[] }): React.
               <MarkdownInline tokens={token.tokens ?? []} />
             </a>
           );
-        case "image":
+        case "image": {
+          const stored = imageIdOf(token.href);
+          if (stored !== null) return <NoteImage key={key} id={stored} alt={token.text} />;
           // A note's own image, at whatever it points at. `next/image` wants a known host and this
           // has none: the note decides.
           return (
@@ -73,6 +77,7 @@ export const MarkdownInline = ({ tokens }: { tokens: readonly Token[] }): React.
               className="my-2 max-w-full rounded-lg"
             />
           );
+        }
         case "br":
           return <br key={key} />;
         case "text":

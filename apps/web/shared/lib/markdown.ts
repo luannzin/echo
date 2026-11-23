@@ -34,6 +34,11 @@ const reader = new Marked({ extensions: [mark] });
 /** A note's markdown, read into tokens: CommonMark and GFM, plus `==highlights==`. */
 export const lex = (markdown: string): TokensList => reader.lexer(markdown);
 
+/** Every token, nested ones included, in document order. */
+export const walk = (tokens: TokensList | Token[], visit: (token: Token) => void): void => {
+  reader.walkTokens(tokens, visit);
+};
+
 /** A token's own words, for the kinds that carry no children of their own. */
 export const textOf = (token: Token): string =>
   "text" in token && typeof token.text === "string" ? token.text : token.raw;

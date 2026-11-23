@@ -2,6 +2,7 @@ import { type CategoryService, createCategoryService } from "./categories";
 import { type Clock, type IdFactory, systemClock, uuid } from "./clock";
 import { createEventBus, type EventBus } from "./events";
 import { createFolderService, type FolderService } from "./folders";
+import { createImageService, type ImageService } from "./images";
 import { createLearningService, type LearningService } from "./learning";
 import { createNoteService, type NoteService } from "./notes";
 import { createObservationService, type ObservationService } from "./observations";
@@ -17,6 +18,7 @@ export * from "./clock";
 export * from "./co-open";
 export * from "./events";
 export * from "./folders";
+export * from "./images";
 export * from "./learning";
 export * from "./notes";
 export * from "./observations";
@@ -39,6 +41,8 @@ export type Echo = {
   temporal: TemporalService;
   /** Where the reader has been, which is what "since you last looked" is measured against. */
   observations: ObservationService;
+  /** Pictures put into notes. */
+  images: ImageService;
   events: EventBus;
 };
 
@@ -66,6 +70,7 @@ export const createEcho = ({
       now,
       newId,
     }),
+    images: createImageService({ repository: repositories.images, now, newId }),
     events,
   };
 };

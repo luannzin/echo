@@ -1,4 +1,6 @@
+import { imageIdOf } from "@echo/core";
 import type { Token, Tokens } from "marked";
+import { copy } from "@/shared/lib/i18n";
 import { itemBlocks, lex, textOf } from "@/shared/lib/markdown";
 
 /** Inline markdown as the words it shows: emphasis dropped, a link kept as its text and address. */
@@ -11,6 +13,8 @@ const inline = (tokens: readonly Token[]): string =>
           return words === token.href ? words : `${words} (${token.href})`;
         }
         case "image":
+          // A picture in echo has no address a text file can use: it says one was there.
+          if (imageIdOf(token.href)) return `[${token.text || copy().editor.picture}]`;
           return token.text ? `${token.text} (${token.href})` : token.href;
         case "br":
           return "\n";

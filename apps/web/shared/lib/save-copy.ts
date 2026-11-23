@@ -1,3 +1,4 @@
+import { imageIdsIn } from "@echo/core";
 import { plainText } from "@/shared/lib/plain-text";
 import { isDesktopApp } from "@/shared/lib/tauri";
 import { wordDocument } from "@/shared/lib/word";
@@ -33,8 +34,17 @@ export const filenameFor = (title: string, format: CopyFormat = "md"): string =>
 
 const bodyOf = async (content: string, format: CopyFormat): Promise<string | Uint8Array> => {
   if (format === "txt") return plainText(content);
-  if (format === "docx") return wordDocument(content);
-  return content;
+  // Pictures are read from the database only for a copy that carries them, and the module that
+  // reads them is loaded only then: most notes have none.
+  const pictures =
+    imageIdsIn(content).length === 0
+      ? null
+      : await import("@/shared/lib/images").then(async ({ picturesFor, withPicturesInline }) => {
+          const found = await picturesFor(content);
+          return { found, inline: () => withPicturesInline(content, found) };
+        });
+  if (format === "docx") return wordDocument(content, pictures?.found);
+  return pictures ? pictures.inline() : content;
 };
 
 /**

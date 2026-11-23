@@ -41,3 +41,28 @@ test("code inside a list item is kept, and deep nesting does not fail", async ()
   const deep = Array.from({ length: 12 }, (_, at) => `${"  ".repeat(at)}- level ${at}`).join("\n");
   expect(unzip(await wordDocument(deep), "word/document.xml")).toContain(">level 11<");
 });
+
+test("a stored picture goes into the document itself", async () => {
+  const id = "0b9c2f4e-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
+  // The smallest valid PNG: one transparent pixel.
+  const png = Uint8Array.from(
+    atob(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    ),
+    (c) => c.charCodeAt(0),
+  );
+  const pictures = new Map([[id, { type: "png" as const, data: png, width: 1200, height: 600 }]]);
+  const docx = await wordDocument(`Receipt\n\n![](img:${id})`, pictures);
+  const xml = unzip(docx, "word/document.xml");
+  expect(xml).toContain("<pic:pic");
+  // Fitted to the page: 600px wide at 9525 EMU a pixel.
+  expect(xml).toContain(`cx="${600 * 9525}"`);
+});
+
+test("a picture echo no longer has is named, not lost silently", async () => {
+  const xml = unzip(
+    await wordDocument("![](img:0b9c2f4e-1a2b-4c3d-8e9f-0a1b2c3d4e5f)"),
+    "word/document.xml",
+  );
+  expect(xml).toContain(">[picture]<");
+});
