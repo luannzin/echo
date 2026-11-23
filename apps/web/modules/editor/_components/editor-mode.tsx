@@ -5,6 +5,7 @@ import type { Note, Task } from "@echo/types";
 import { Columns2, Download, Eye, Minimize2, PanelLeft, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/ui/menu";
 import { EditorPane } from "@/modules/editor/_components/editor-pane";
 import { NoteAside } from "@/modules/editor/_components/note-aside";
 import { PreviewPane } from "@/modules/editor/_components/preview-pane";
@@ -24,7 +25,7 @@ import {
 } from "@/modules/editor/session";
 import { copy } from "@/shared/lib/i18n";
 import { openPostit } from "@/shared/lib/postit";
-import { saveCopy } from "@/shared/lib/save-copy";
+import { COPY_FORMATS, type CopyFormat, saveCopy } from "@/shared/lib/save-copy";
 import { editorShortcutFor } from "@/shared/lib/shortcuts";
 import type { Filing } from "@/shared/lib/slash";
 
@@ -242,18 +243,25 @@ export const EditorMode = ({
     open(summon.noteId);
   }, [summon, open]);
 
-  const exportCopy = useCallback(async () => {
-    const noteId = panes[0];
-    if (noteId === null) return;
-    const content = live.current.text || (noteOf(noteId)?.content ?? "");
-    if (content.trim().length === 0) return;
-    try {
-      const written = await saveCopy(noteOf(noteId)?.title || deriveTitle(content), content);
-      if (written) say(copy().editor.copySaved);
-    } catch {
-      say(copy().editor.copyFailed);
-    }
-  }, [panes, noteOf, say]);
+  const exportCopy = useCallback(
+    async (format: CopyFormat) => {
+      const noteId = panes[0];
+      if (noteId === null) return;
+      const content = live.current.text || (noteOf(noteId)?.content ?? "");
+      if (content.trim().length === 0) return;
+      try {
+        const written = await saveCopy(
+          noteOf(noteId)?.title || deriveTitle(content),
+          content,
+          format,
+        );
+        if (written) say(copy().editor.copySaved);
+      } catch {
+        say(copy().editor.copyFailed);
+      }
+    },
+    [panes, noteOf, say],
+  );
 
   // The tab keys, which are a browser's tab keys. They are claimed from the window rather than from
   // the writing surface, because Ctrl W has to work while the caret is in the middle of a sentence.
@@ -383,15 +391,27 @@ export const EditorMode = ({
         >
           <Eye aria-hidden="true" />
         </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={words.saveCopy}
-          onClick={exportCopy}
-          className="shrink-0 text-muted-foreground"
-        >
-          <Download aria-hidden="true" />
-        </Button>
+        <Menu>
+          <MenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={words.saveCopy}
+                className="shrink-0 text-muted-foreground"
+              />
+            }
+          >
+            <Download aria-hidden="true" />
+          </MenuTrigger>
+          <MenuPopup align="end">
+            {COPY_FORMATS.map((format) => (
+              <MenuItem key={format} closeOnClick onClick={() => void exportCopy(format)}>
+                {words.copyFormats[format]}
+              </MenuItem>
+            ))}
+          </MenuPopup>
+        </Menu>
         <Button
           variant="ghost"
           size="icon-sm"

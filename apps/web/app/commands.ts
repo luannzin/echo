@@ -15,7 +15,15 @@ import {
 import type { PaletteCommand } from "@/modules/search/model";
 import type { View } from "@/modules/shell/view";
 import { copy } from "@/shared/lib/i18n";
+import { COPY_FORMATS, type CopyFormat } from "@/shared/lib/save-copy";
 import { shortcutLabel } from "@/shared/lib/shortcuts";
+
+/** What someone types looking for each kind of copy, in both languages. */
+const FORMAT_WORDS: Record<CopyFormat, string> = {
+  md: "md markdown",
+  txt: "txt text texto simples plain",
+  docx: "docx word doc documento",
+};
 
 /** Everything the palette can do, as data — so the page decides what happens, not how it is listed. */
 export const paletteCommands = ({
@@ -37,7 +45,7 @@ export const paletteCommands = ({
   /** What the next Ctrl Z takes back, named. Absent when there is nothing to take back. */
   undoable: string | undefined;
   /** Writes the open note out as a file. Absent while no note is open — there is nothing to copy. */
-  onSaveCopy: (() => void) | undefined;
+  onSaveCopy: ((format: CopyFormat) => void) | undefined;
   onView: (view: View) => void;
   onNewFolder: () => void;
   onNewCategory: () => void;
@@ -109,16 +117,13 @@ export const paletteCommands = ({
     },
     ...(onSaveCopy === undefined
       ? []
-      : [
-          {
-            id: "save-copy",
-            label: words.saveCopy,
-            icon: Download,
-            keywords:
-              "export download markdown file save as copy exportar baixar arquivo salvar copia",
-            run: onSaveCopy,
-          },
-        ]),
+      : COPY_FORMATS.map((format) => ({
+          id: `save-copy-${format}`,
+          label: words.saveCopyAs[format],
+          icon: Download,
+          keywords: `export download file save as copy exportar baixar arquivo salvar copia ${FORMAT_WORDS[format]}`,
+          run: () => onSaveCopy(format),
+        }))),
     ...(undoable === undefined
       ? []
       : [

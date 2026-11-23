@@ -13,6 +13,7 @@ import {
   undo,
   undoableAt,
 } from "@/modules/editor/history";
+import { toggleMark } from "@/modules/editor/mark";
 import { lineAtOffset } from "@/modules/editor/markdown";
 import { readPlace, writePlace } from "@/modules/editor/session";
 import { GhostText } from "@/shared/_components/ghost-text";
@@ -20,7 +21,7 @@ import { SlashMenu } from "@/shared/_components/slash-menu";
 import { slashOptionId } from "@/shared/_components/slash-option";
 import { useCompletion } from "@/shared/lib/completion";
 import { copy } from "@/shared/lib/i18n";
-import { isFindChord, isRedoChord, isUndoChord } from "@/shared/lib/shortcuts";
+import { isFindChord, isMarkChord, isRedoChord, isUndoChord } from "@/shared/lib/shortcuts";
 import type { Filing, SlashCommand } from "@/shared/lib/slash";
 import { formatDue } from "@/shared/lib/time";
 import { useSlash } from "@/shared/lib/use-slash";
@@ -357,6 +358,15 @@ export const WritingSurface = ({
             onEscape();
             return;
           }
+          if (isMarkChord(event.nativeEvent)) {
+            event.preventDefault();
+            const element = event.currentTarget;
+            const next = toggleMark(element.value, element.selectionStart, element.selectionEnd);
+            edit(next.text, next.end);
+            completion.reset();
+            requestAnimationFrame(() => textarea.current?.setSelectionRange(next.start, next.end));
+            return;
+          }
           const undoing = isUndoChord(event.nativeEvent);
           if (!undoing && !isRedoChord(event.nativeEvent)) return;
           // Always taken from the browser, even when there is nothing left to take back: its own
@@ -375,7 +385,9 @@ export const WritingSurface = ({
         aria-autocomplete="list"
         aria-activedescendant={slash.open ? slashOptionId(MENU_ID, slash.active) : undefined}
         placeholder={copy().composer.writeAnything}
-        spellCheck={false}
+        // The system's own dictionary, red underline and right-click suggestions included. Notes
+        // are prose, and a note taker that lets typos through is the first thing writers asked for.
+        spellCheck
         className={`relative ${className} outline-none placeholder:text-muted-foreground`}
       />
 

@@ -17,3 +17,8 @@ test("a note with no title still gets a name", () => {
 test("a long title is cut, not carried", () => {
   expect(filenameFor("x".repeat(200))).toHaveLength(63);
 });
+
+test("the extension follows the format the copy is saved in", () => {
+  expect(filenameFor("Plan", "txt")).toBe("Plan.txt");
+  expect(filenameFor("Plan", "docx")).toBe("Plan.docx");
+});

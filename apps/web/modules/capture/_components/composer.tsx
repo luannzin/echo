@@ -406,7 +406,7 @@ export const Composer = ({
             aria-autocomplete="list"
             aria-activedescendant={slash.open ? slashOptionId(MENU_ID, slash.active) : undefined}
             rows={1}
-            spellCheck={false}
+            spellCheck
             placeholder={docked ? words.writeAnother : words.writeAnything}
             className={`relative ${WRITING} outline-none placeholder:text-muted-foreground`}
           />

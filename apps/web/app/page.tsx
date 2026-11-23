@@ -1609,7 +1609,13 @@ const Page = () => {
     navigationOpen,
     intelligenceOpen,
     undoable: undoStack.at(-1)?.label,
-    onSaveCopy: editing === null ? undefined : () => void saveCopy(editing.title, editing.content),
+    onSaveCopy:
+      editing === null
+        ? undefined
+        : (format) =>
+            void saveCopy(editing.title, editing.content, format).catch((cause) =>
+              console.error("[echo] the copy could not be written:", cause),
+            ),
     onView: changeView,
     onNewFolder: startNewFolder,
     onNewCategory: startNewCategory,

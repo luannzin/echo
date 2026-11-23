@@ -280,6 +280,22 @@ mod tests {
     }
 }
 
+/// Turns on the system's spelling dictionaries for a window's web context. Windows' WebView2 and
+/// macOS' WKWebView check `spellcheck` text fields on their own; WebKitGTK does nothing until it is
+/// asked. Both languages echo speaks are checked at once, so a word either one knows is not marked.
+/// The words come from the system's hunspell dictionaries through Enchant: a Linux without
+/// `hunspell-pt-br` installed checks English only.
+#[cfg(target_os = "linux")]
+fn check_spelling<R: tauri::Runtime>(webview: &tauri::Webview<R>) {
+    let _ = webview.with_webview(|platform| {
+        use webkit2gtk::{WebContextExt, WebViewExt};
+        if let Some(context) = platform.inner().context() {
+            context.set_spell_checking_enabled(true);
+            context.set_spell_checking_languages(&["pt_BR", "en_US"]);
+        }
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -298,6 +314,12 @@ pub fn run() {
                 )
                 .build(),
         )
+        // Every window, the sticky notes included: they are made from the web app, not here, so
+        // the page load is the one moment this side sees each of them.
+        .on_page_load(|_webview, _payload| {
+            #[cfg(target_os = "linux")]
+            check_spelling(_webview);
+        })
         .manage(Model(Mutex::new(None)))
         // The MCP server: a door other programs can knock on, closed until the reader opens it in
         // settings. Everything behind it happens in the web app — `src/mcp.rs` explains why it has

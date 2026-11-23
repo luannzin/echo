@@ -3,8 +3,8 @@
 ## Purpose
 
 The Tauri shell around `apps/web/out`. It exists for the things a webview cannot do for itself, and
-for nothing else: the embedding model, the window frame, saving a file, and the MCP server that lets
-an assistant on this machine reach echo.
+for nothing else: the embedding model, the window frame, saving a file, switching on WebKitGTK's
+spell checker, and the MCP server that lets an assistant on this machine reach echo.
 
 ## Ownership
 

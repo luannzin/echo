@@ -1005,6 +1005,7 @@ dependencies = [
  "tower-service",
  "ureq",
  "uuid",
+ "webkit2gtk",
 ]
 
 [[package]]

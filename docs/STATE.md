@@ -1057,6 +1057,24 @@ other shot is cut to — `components/shot.tsx` writes those numbers down once fo
 file at another ratio makes the browser reserve the wrong box and the page jump. The timeline shot
 stays in both READMEs, which still show it.
 
+### Writing tools — spelling, highlights, copies
+Three things readers asked for while using it, in one pass.
+
+- **Spell checking is on** in the composer, the writing surface and the sticky note. The words come
+  from the platform: WebView2 and WKWebView check `spellcheck` fields by themselves, a browser uses
+  its own dictionary, and WebKitGTK is switched on from `src-tauri/src/lib.rs` on every page load,
+  in `pt_BR` and `en_US` at once. On Linux the dictionaries are the system's hunspell packages — a
+  machine without `hunspell-pt-br` checks English only.
+- **`==highlights==`.** `apps/web/shared/lib/markdown.ts` is the one markdown reader now: marked's
+  GFM plus a `mark` inline token, in its own `Marked` instance rather than a `marked.use` on the
+  global. The preview draws it amber (`bg-warning`), never brand, because brand is what Ctrl F paints.
+  `Ctrl/Cmd Shift H` toggles the pen around the selection (`modules/editor/mark.ts`).
+- **Copies as `.md`, `.txt` or `.docx`.** The editor's download button opens a menu, and the palette
+  offers one command per format. `.txt` is `shared/lib/plain-text.ts`, the note's words with the
+  markdown taken off. `.docx` is `shared/lib/word.ts` over the `docx` package, loaded only when a
+  copy is made; headings, emphasis, highlights, links, lists, quotes, code and tables map to Word's
+  own. The desktop writes bytes for it, which is the `fs:allow-write-file` capability.
+
 ## In progress
 - **E2's simpler-mode half is unverified.** Written, typechecked, and never driven — see above.
   Still open from Phase 5: whether projects should be their
@@ -1139,6 +1157,8 @@ stays in both READMEs, which still show it.
 | 2026-08-26 | `naquela época` deliberately unread | unanchored: it names no span, and a span echo invented cannot be corrected |
 | 2026-08-26 | Weeks start Monday | a working week is what someone means by "semana passada" when they are looking for what they wrote |
 | 2026-08-26 | Tauri's Rust side is a window and nothing else | filesystem, notifications, tray and shortcuts arrive when a feature asks; the domain lives in the web app either way |
+| 2026-11-23 | Highlights written as `==words==` | what Obsidian, Typora and Bear already write, so pasted notes keep theirs; the note stays plain markdown |
+| 2026-11-23 | `.docx` through the `docx` package, imported on demand | a real Word file needs a zip writer and OOXML; hand-rolling either is more code to keep than the dependency, and it costs nothing until a copy is made |
 
 ## Open decisions
 - Rich editor engine for the post-MVP upgrade (Tiptap/ProseMirror vs BlockNote vs Lexical). Not

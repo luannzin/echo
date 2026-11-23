@@ -1,4 +1,5 @@
-import { marked, type Token } from "marked";
+import type { Token } from "marked";
+import { lex } from "@/shared/lib/markdown";
 
 /**
  * A top-level piece of the note, and the line of the note it started on. The line is the whole
@@ -25,7 +26,7 @@ export const lineAtOffset = (text: string, offset: number): number =>
 export const blocksOf = (markdown: string): Block[] => {
   const blocks: Block[] = [];
   let line = 0;
-  for (const token of marked.lexer(markdown)) {
+  for (const token of lex(markdown)) {
     blocks.push({ line, token });
     line += newlines(token.raw);
   }

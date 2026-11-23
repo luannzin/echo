@@ -31,6 +31,14 @@ export const MarkdownInline = ({ tokens }: { tokens: readonly Token[] }): React.
               <MarkdownInline tokens={token.tokens ?? []} />
             </s>
           );
+        case "mark":
+          return (
+            // Amber, not the brand colour: brand is what Ctrl F paints on a match, and a highlight
+            // the writer made must not read as one the app found.
+            <mark key={key} className="rounded-[2px] bg-warning/30 px-0.5 text-foreground">
+              <MarkdownInline tokens={token.tokens ?? []} />
+            </mark>
+          );
         case "codespan":
           return (
             <code

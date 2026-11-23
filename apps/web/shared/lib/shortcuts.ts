@@ -61,6 +61,16 @@ export const isRedoChord = (event: KeyboardEvent): boolean => {
 };
 
 /**
+ * Ctrl Shift H — the highlighter pen on whatever is selected in a note. H for highlight; Ctrl H
+ * alone is find-and-replace in most editors, so the plain chord is left free for it.
+ */
+export const isMarkChord = (event: KeyboardEvent): boolean =>
+  (onMac() ? event.metaKey : event.ctrlKey) &&
+  event.shiftKey &&
+  !event.altKey &&
+  event.key.toLowerCase() === "h";
+
+/**
  * Which shortcut a key press is, or null for the overwhelming majority that are simply someone
  * writing. Single-letter shortcuts never fire while text is being typed.
  */
