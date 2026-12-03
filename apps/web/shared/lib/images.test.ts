@@ -1,0 +1,69 @@
+import { expect, test } from "bun:test";
+import { pictureHandlers } from "./images";
+
+const png = new File([new Uint8Array([1])], "shot.png", { type: "image/png" });
+const svg = new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" });
+const pdf = new File([new Uint8Array([1])], "bill.pdf", { type: "application/pdf" });
+
+/** The handlers on a box, and what each one was handed. */
+const box = () => {
+  const taken: File[][] = [];
+  return { handlers: pictureHandlers((files) => taken.push(files)), taken };
+};
+
+/** An event with only what the handlers read, and a record of whether it was cancelled. */
+const event = <T>(fields: object) => {
+  const record = { prevented: false };
+  const shaped = { ...fields, preventDefault: () => (record.prevented = true) } as T;
+  return { shaped, record };
+};
+
+const paste = (text: string, files: File[]) =>
+  event<React.ClipboardEvent<HTMLTextAreaElement>>({
+    clipboardData: { getData: (type: string) => (type === "text/plain" ? text : ""), files },
+  });
+
+const drop = (files: File[]) =>
+  event<React.DragEvent<HTMLTextAreaElement>>({
+    dataTransfer: { types: files.length > 0 ? ["Files"] : ["text/plain"], files },
+  });
+
+test("a pasted picture is taken, and the browser is kept from pasting it too", () => {
+  const { handlers, taken } = box();
+  const { shaped, record } = paste("", [png]);
+  handlers.onPaste(shaped);
+  expect(taken).toEqual([[png]]);
+  expect(record.prevented).toBe(true);
+});
+
+test("a paste that carries words as well pastes the words", () => {
+  const { handlers, taken } = box();
+  const { shaped, record } = paste("Q3 total", [png]);
+  handlers.onPaste(shaped);
+  expect(taken).toHaveLength(0);
+  expect(record.prevented).toBe(false);
+});
+
+test("an SVG is not taken: it is a document, not a picture", () => {
+  const { handlers, taken } = box();
+  handlers.onDrop(drop([svg]).shaped);
+  expect(taken).toHaveLength(0);
+});
+
+test("a drop keeps the pictures and leaves the rest", () => {
+  const { handlers, taken } = box();
+  const { shaped, record } = drop([pdf, png]);
+  handlers.onDrop(shaped);
+  expect(taken).toEqual([[png]]);
+  expect(record.prevented).toBe(true);
+});
+
+test("dragging words over the box is left to the browser", () => {
+  const { handlers } = box();
+  const words = drop([]);
+  handlers.onDragOver(words.shaped);
+  expect(words.record.prevented).toBe(false);
+  const files = drop([png]);
+  handlers.onDragOver(files.shaped);
+  expect(files.record.prevented).toBe(true);
+});

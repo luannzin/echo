@@ -1100,7 +1100,10 @@ Paste or drop a picture into the writing surface and it goes into the note.
   preview's object URLs need, and `dragDropEnabled` is off, because Tauri's own handler keeps a file
   drop from ever reaching the page. A file dropped where nothing takes it is refused
   (`app/page.tsx`) rather than opened in place of echo.
-- Only the writing surface takes pictures. The composer does not, yet.
+- **The composer takes them too**, through the same paste and drop (`placePictures` and
+  `pictureHandlers` in `shared/lib/images.ts`). It reads its draft without them, as the note will be
+  read once stored: the word count, the chips and the related notes see words, not ids. A picture
+  that could not be added is said in the line under the box.
 
 ## In progress
 - **E2's simpler-mode half is unverified.** Written, typechecked, and never driven — see above.

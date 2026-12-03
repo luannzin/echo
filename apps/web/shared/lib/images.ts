@@ -1,6 +1,7 @@
 import { imageIdsIn, imageMarkdown, mapImages } from "@echo/core";
 import { getEcho } from "@/shared/lib/echo";
-import { encode, shrinkImage } from "@/shared/lib/shrink";
+import { insertBlock } from "@/shared/lib/insert";
+import { encode, picturesIn, shrinkImage } from "@/shared/lib/shrink";
 
 /** Shrinks and stores a picture, and returns the markdown that puts it in a note. */
 export const putImage = async (file: File): Promise<string> => {
@@ -8,6 +9,59 @@ export const putImage = async (file: File): Promise<string> => {
   const stored = await echo.images.add(image);
   return imageMarkdown(stored.id);
 };
+
+/**
+ * Pictures pasted or dropped into a text box: each one shrunk, stored, and its reference written
+ * where the caret is *when it is ready* — read from the element then, not when the picture arrived,
+ * because the writer may have kept typing while it was being shrunk.
+ */
+export const placePictures = async (
+  files: File[],
+  box: { readonly current: HTMLTextAreaElement | null },
+  place: (text: string, caret: number) => void,
+  fail: () => void,
+): Promise<void> => {
+  for (const file of files) {
+    try {
+      const reference = await putImage(file);
+      const element = box.current;
+      // The box went away while the picture was being shrunk: say so, rather than drop it.
+      if (!element) return fail();
+      const next = insertBlock(
+        element.value,
+        element.selectionStart,
+        element.selectionEnd,
+        reference,
+      );
+      place(next.text, next.caret);
+    } catch {
+      fail();
+    }
+  }
+};
+
+/** What a text box needs to take pictures, handed to `<textarea>` as they are. */
+export const pictureHandlers = (take: (files: File[]) => void) => ({
+  onPaste: (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    // A cell copied from a spreadsheet or a stretch of a web page carries a picture of itself
+    // beside the words. The words are what was meant.
+    if (event.clipboardData.getData("text/plain")) return;
+    const pictures = picturesIn(event.clipboardData);
+    if (pictures.length === 0) return;
+    event.preventDefault();
+    take(pictures);
+  },
+  // Allowing the drop is what lets it happen at all; without it the browser opens the file.
+  onDragOver: (event: React.DragEvent<HTMLTextAreaElement>) => {
+    if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+  },
+  onDrop: (event: React.DragEvent<HTMLTextAreaElement>) => {
+    const pictures = picturesIn(event.dataTransfer);
+    if (pictures.length === 0) return;
+    event.preventDefault();
+    take(pictures);
+  },
+});
 
 export type ShownImage = { url: string; width: number; height: number };
 
