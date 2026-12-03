@@ -320,7 +320,8 @@ export const Composer = ({
     const filed =
       commanded.task || (task !== undefined && wanted("task-phrase"))
         ? {
-            title: task?.text ?? deriveTitle(draft),
+            // A draft that is only a picture has no words to name it by, and a task needs a name.
+            title: task?.text || deriveTitle(draft) || copy().common.untitled,
             dueAt: commanded.dueAt ?? (when && wanted("deadline-phrase") ? when.date : null),
           }
         : undefined;
