@@ -21,7 +21,12 @@ import { SlashMenu } from "@/shared/_components/slash-menu";
 import { slashOptionId } from "@/shared/_components/slash-option";
 import { useCompletion } from "@/shared/lib/completion";
 import { copy } from "@/shared/lib/i18n";
-import { pictureHandlers, placePictures, takeDroppedPictures } from "@/shared/lib/images";
+import {
+  type Pictures,
+  pictureHandlers,
+  placePictures,
+  takeDroppedPictures,
+} from "@/shared/lib/images";
 import { isFindChord, isMarkChord, isRedoChord, isUndoChord } from "@/shared/lib/shortcuts";
 import type { Filing, SlashCommand } from "@/shared/lib/slash";
 import { formatDue } from "@/shared/lib/time";
@@ -281,7 +286,7 @@ export const WritingSurface = ({
   );
 
   const addPictures = useCallback(
-    (files: File[]) =>
+    (files: Pictures) =>
       void placePictures(
         files,
         textarea,

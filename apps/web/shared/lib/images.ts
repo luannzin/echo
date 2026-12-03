@@ -12,17 +12,24 @@ export const putImage = async (file: File): Promise<string> => {
 };
 
 /**
+ * Pictures for a text box, or the promise of them. A paste on the Linux desktop is read on the
+ * native side first, and it is handed over at once all the same: a box that holds its note while
+ * pictures are on their way has to count this one from the paste, not from when its bytes arrive.
+ */
+export type Pictures = File[] | Promise<File[]>;
+
+/**
  * Pictures pasted or dropped into a text box: each one shrunk, stored, and its reference written
  * where the caret is *when it is ready* — read from the element then, not when the picture arrived,
  * because the writer may have kept typing while it was being shrunk.
  */
 export const placePictures = async (
-  files: File[],
+  files: Pictures,
   box: { readonly current: HTMLTextAreaElement | null },
   place: (text: string, caret: number) => void,
   fail: () => void,
 ): Promise<void> => {
-  for (const file of files) {
+  for (const file of await files) {
     try {
       const reference = await putImage(file);
       const element = box.current;
@@ -75,7 +82,7 @@ const pastedPicture = async (): Promise<File | null> => {
  * What a text box needs to take pictures, handed to `<textarea>` as they are. The data attribute is
  * how a drop on the desktop window finds the box it landed on.
  */
-export const pictureHandlers = (take: (files: File[]) => void) => ({
+export const pictureHandlers = (take: (files: Pictures) => void) => ({
   "data-pictures": "",
   onPaste: (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
     // A cell copied from a spreadsheet or a stretch of a web page carries a picture of itself
@@ -91,9 +98,7 @@ export const pictureHandlers = (take: (files: File[]) => void) => ({
     // with no words and no picture in it is asked of the native side instead.
     if (!isDesktopApp()) return;
     event.preventDefault();
-    void pastedPicture().then((picture) => {
-      if (picture) take([picture]);
-    });
+    take(pastedPicture().then((picture) => (picture ? [picture] : [])));
   },
   // Allowing the drop is what lets it happen at all; without it the browser opens the file.
   onDragOver: (event: React.DragEvent<HTMLTextAreaElement>) => {

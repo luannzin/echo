@@ -26,7 +26,12 @@ import { SlashMenu } from "@/shared/_components/slash-menu";
 import { slashOptionId } from "@/shared/_components/slash-option";
 import { useCompletion } from "@/shared/lib/completion";
 import { copy } from "@/shared/lib/i18n";
-import { pictureHandlers, placePictures, takeDroppedPictures } from "@/shared/lib/images";
+import {
+  type Pictures,
+  pictureHandlers,
+  placePictures,
+  takeDroppedPictures,
+} from "@/shared/lib/images";
 import { isRedoChord, isUndoChord } from "@/shared/lib/shortcuts";
 import type { SlashCommand } from "@/shared/lib/slash";
 import { numeric } from "@/shared/lib/styles";
@@ -143,14 +148,14 @@ export const Composer = ({
   }, []);
 
   /**
-   * Pictures still being shrunk. The note waits for them: sent before they land, it would go without
-   * them and they would turn up in the next draft.
+   * Pictures still being read or shrunk. The note waits for them: sent before they land, it would go
+   * without them and they would turn up in the next draft.
    */
   const placing = useRef(0);
 
   // Stable, like `edit` and `say` under it, so the desktop drop below is listened for once.
   const addPictures = useCallback(
-    (files: File[]) => {
+    (files: Pictures) => {
       placing.current += 1;
       void placePictures(
         files,

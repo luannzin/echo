@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { pictureHandlers, pictureTypeIn, pictureTypeOf } from "./images";
+import { type Pictures, pictureHandlers, pictureTypeIn, pictureTypeOf } from "./images";
 
 const png = new File([new Uint8Array([1])], "shot.png", { type: "image/png" });
 const svg = new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" });
@@ -7,7 +7,7 @@ const pdf = new File([new Uint8Array([1])], "bill.pdf", { type: "application/pdf
 
 /** The handlers on a box, and what each one was handed. */
 const box = () => {
-  const taken: File[][] = [];
+  const taken: Pictures[] = [];
   return { handlers: pictureHandlers((files) => taken.push(files)), taken };
 };
 
@@ -96,4 +96,22 @@ test("in a browser, a paste with neither words nor a picture is left to the brow
   handlers.onPaste(shaped);
   expect(taken).toHaveLength(0);
   expect(record.prevented).toBe(false);
+});
+
+test("on the desktop, a paste read natively is handed over before the clipboard answers", async () => {
+  const shot = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+  Object.assign(globalThis, {
+    window: { __TAURI_INTERNALS__: { invoke: async () => shot.buffer } },
+  });
+  try {
+    const { handlers, taken } = box();
+    const { shaped, record } = paste("", []);
+    handlers.onPaste(shaped);
+    // Already handed over, so the composer holds an Enter pressed while the clipboard is read.
+    expect(taken).toHaveLength(1);
+    expect(record.prevented).toBe(true);
+    expect((await taken[0])?.map((file) => file.type)).toEqual(["image/png"]);
+  } finally {
+    Reflect.deleteProperty(globalThis, "window");
+  }
 });
