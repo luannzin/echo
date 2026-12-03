@@ -210,3 +210,18 @@ test("a picture is kept while a note points at it, and swept once none does", as
   expect(await echo.images.sweep()).toBe(1);
   expect(await echo.images.get(kept.id)).toBeNull();
 });
+
+test("a note with several pictures keeps every one of them", async () => {
+  const { repositories } = await openRepositories();
+  const echo = createEcho({
+    repositories,
+    now: () => new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+  });
+  const picture = { type: "image/webp", width: 1, height: 1, bytes: new Uint8Array([1]) };
+  const first = await echo.images.add(picture);
+  const second = await echo.images.add(picture);
+  await echo.notes.create({ content: `![](img:${first.id})\ntwo receipts\n![](img:${second.id})` });
+
+  expect(await echo.images.sweep()).toBe(0);
+  expect(await echo.images.get(second.id)).not.toBeNull();
+});

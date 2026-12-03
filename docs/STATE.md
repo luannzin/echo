@@ -1092,8 +1092,10 @@ Paste or drop a picture into the writing surface and it goes into the note.
   every picture over a day old that no note's text contains. Never during a session: a picture
   pasted into words not yet saved, or in a note Ctrl Z is about to bring back, has no note pointing
   at it for a while — and the day covers a second tab reading a snapshot without the newest note.
-  It is a text scan of the notes per picture, and the queries the app opens with wait behind it:
-  `scripts/bench.ts 10000` puts it at 620ms for 200 pictures over 10,000 notes, PGlite under Bun.
+  The queries the app opens with wait behind it, so it reads the notes once: one pass collects
+  every `img:<id>` they hold, and the pictures not among them go. A scan of the notes per picture
+  took 620ms for 200 pictures over 10,000 notes; the one pass takes 49ms (`scripts/bench.ts
+  10000`, PGlite under Bun).
 - A paste that carries words as well as a picture (a spreadsheet cell, a stretch of a web page)
   pastes the words.
 - **Copies carry them.** Markdown inlines each picture as a data URL, Word embeds it (converted to
@@ -1108,7 +1110,9 @@ Paste or drop a picture into the writing surface and it goes into the note.
 - **The composer takes them too**, through the same paste and drop (`placePictures` and
   `pictureHandlers` in `shared/lib/images.ts`). It reads its draft without them, as the note will be
   read once stored: the word count, the chips and the related notes see words, not ids. A picture
-  that could not be added is said in the line under the box.
+  that could not be added is said in the line under the box, and so is Enter pressed while one is
+  still being shrunk: the note waits, or it would go without the picture and the picture would
+  land in the next draft.
 
 ## In progress
 - **E2's simpler-mode half is unverified.** Written, typechecked, and never driven — see above.
