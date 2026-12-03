@@ -78,6 +78,7 @@ export const en = {
     localPrivate: "Local · private",
     words: (count: number) => (count === 1 ? "1 word" : `${count} words`),
     tabToComplete: "Tab to complete",
+    pictureNotReady: "Still adding the picture",
     sentTakeBack: (shortcut: string) => `Sent · ${shortcut} to take it back`,
     /** Glosses on key legends. The keys carry the meaning; these name what they do. */
     toUseCommand: "to use the command",

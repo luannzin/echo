@@ -142,9 +142,16 @@ export const Composer = ({
     setDraft(text);
   }, []);
 
+  /**
+   * Pictures still being shrunk. The note waits for them: sent before they land, it would go without
+   * them and they would turn up in the next draft.
+   */
+  const placing = useRef(0);
+
   // Stable, like `edit` and `say` under it, so the desktop drop below is listened for once.
   const addPictures = useCallback(
-    (files: File[]) =>
+    (files: File[]) => {
+      placing.current += 1;
       void placePictures(
         files,
         textarea,
@@ -153,7 +160,10 @@ export const Composer = ({
           requestAnimationFrame(() => textarea.current?.setSelectionRange(caret, caret));
         },
         () => say(copy().editor.imageFailed),
-      ),
+      ).finally(() => {
+        placing.current -= 1;
+      });
+    },
     [edit, say],
   );
 
@@ -309,6 +319,7 @@ export const Composer = ({
 
   const commit = () => {
     if (!filled) return;
+    if (placing.current > 0) return say(words.pictureNotReady);
     // Parsed again at the moment of sending: the deferred copy the chips were drawn from may be a
     // keystroke behind, and a task is made from what was actually written.
     const parsed = parse(withoutImages(draft));

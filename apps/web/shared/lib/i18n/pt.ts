@@ -73,6 +73,7 @@ export const pt: Dictionary = {
     localPrivate: "Local · privado",
     words: (count) => (count === 1 ? "1 palavra" : `${count} palavras`),
     tabToComplete: "Tab para completar",
+    pictureNotReady: "Ainda adicionando a imagem",
     sentTakeBack: (shortcut) => `Enviada · ${shortcut} para desfazer`,
     toUseCommand: "para usar o comando",
     toKeepWriting: "para continuar escrevendo",
