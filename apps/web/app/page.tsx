@@ -1605,6 +1605,23 @@ const Page = () => {
     };
   }, [changeView, toggleNavigation, toggleIntelligence, undo]);
 
+  // A file dropped anywhere but a box that takes pictures would be opened by the window in place of
+  // echo — in a browser tab, and in the desktop window, which has no way back from it. A box that
+  // takes the drop has already cancelled it by the time it bubbles here.
+  useEffect(() => {
+    const refuse = (event: DragEvent) => {
+      if (event.defaultPrevented || !event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      if (event.type === "dragover") event.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", refuse);
+    window.addEventListener("drop", refuse);
+    return () => {
+      window.removeEventListener("dragover", refuse);
+      window.removeEventListener("drop", refuse);
+    };
+  }, []);
+
   const commands = paletteCommands({
     unfiledCount: unfiled.length,
     navigationOpen,

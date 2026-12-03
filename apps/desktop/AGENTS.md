@@ -37,6 +37,13 @@ spell checker, and the MCP server that lets an assistant on this machine reach e
   validation, and a bearer token in the reader's config directory at `0600`. A local port is not an
   authentication boundary — every other process on the machine can reach it. The server is off until
   the reader turns it on in settings.
+- **A dropped file belongs to the page.** `dragDropEnabled` is off on the main window: Tauri's own
+  handler takes a file drop for itself and the page's `drop` event never fires, so a picture dropped
+  on a note would go nowhere. The web app refuses a file dropped anywhere that does not take it
+  (`app/page.tsx`), or the webview would navigate to the file.
+- **The CSP's `img-src` carries `blob:`** because a note's pictures are drawn from object URLs made
+  from the bytes in PGlite. Without it they are blocked in this window only: the web build declares
+  no CSP of its own.
 - **Every Tauri plugin arrives with the feature that asked for it.** `Cargo.toml` says which feature
   that was, on the line above the dependency. A plugin added speculatively is a permission the
   reader granted for nothing.

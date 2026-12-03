@@ -1096,6 +1096,10 @@ Paste or drop a picture into the writing surface and it goes into the note.
   pastes the words.
 - **Copies carry them.** Markdown inlines each picture as a data URL, Word embeds it (converted to
   JPEG when stored as WebP, which Word cannot read), plain text writes `[picture]`.
+- **The desktop window draws them and takes a drop.** Its CSP lists `blob:` in `img-src`, which the
+  preview's object URLs need, and `dragDropEnabled` is off, because Tauri's own handler keeps a file
+  drop from ever reaching the page. A file dropped where nothing takes it is refused
+  (`app/page.tsx`) rather than opened in place of echo.
 - Only the writing surface takes pictures. The composer does not, yet.
 
 ## In progress
