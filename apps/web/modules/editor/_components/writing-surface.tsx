@@ -21,7 +21,7 @@ import { SlashMenu } from "@/shared/_components/slash-menu";
 import { slashOptionId } from "@/shared/_components/slash-option";
 import { useCompletion } from "@/shared/lib/completion";
 import { copy } from "@/shared/lib/i18n";
-import { pictureHandlers, placePictures } from "@/shared/lib/images";
+import { pictureHandlers, placePictures, takeDroppedPictures } from "@/shared/lib/images";
 import { isFindChord, isMarkChord, isRedoChord, isUndoChord } from "@/shared/lib/shortcuts";
 import type { Filing, SlashCommand } from "@/shared/lib/slash";
 import { formatDue } from "@/shared/lib/time";
@@ -292,6 +292,11 @@ export const WritingSurface = ({
         () => onNotice?.(copy().editor.imageFailed),
       ),
     [edit, onNotice],
+  );
+
+  useEffect(
+    () => takeDroppedPictures(textarea, addPictures, () => onNotice?.(copy().editor.imageFailed)),
+    [addPictures, onNotice],
   );
 
   /** What echo makes of the argument being typed, said under the list before it is pressed. */

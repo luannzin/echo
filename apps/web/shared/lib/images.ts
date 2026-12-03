@@ -2,6 +2,7 @@ import { imageIdsIn, imageMarkdown, mapImages } from "@echo/core";
 import { getEcho } from "@/shared/lib/echo";
 import { insertBlock } from "@/shared/lib/insert";
 import { encode, picturesIn, shrinkImage } from "@/shared/lib/shrink";
+import { isDesktopApp } from "@/shared/lib/tauri";
 
 /** Shrinks and stores a picture, and returns the markdown that puts it in a note. */
 export const putImage = async (file: File): Promise<string> => {
@@ -40,8 +41,12 @@ export const placePictures = async (
   }
 };
 
-/** What a text box needs to take pictures, handed to `<textarea>` as they are. */
+/**
+ * What a text box needs to take pictures, handed to `<textarea>` as they are. The data attribute is
+ * how a drop on the desktop window finds the box it landed on.
+ */
 export const pictureHandlers = (take: (files: File[]) => void) => ({
+  "data-pictures": "",
   onPaste: (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
     // A cell copied from a spreadsheet or a stretch of a web page carries a picture of itself
     // beside the words. The words are what was meant.
@@ -62,6 +67,87 @@ export const pictureHandlers = (take: (files: File[]) => void) => ({
     take(pictures);
   },
 });
+
+/** The pictures a canvas can read in every engine echo runs in, by what their names end in. */
+const PICTURE_TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  bmp: "image/bmp",
+  avif: "image/avif",
+};
+
+/** The type a dropped file's name says it is, or null when it is not a picture echo takes. */
+export const pictureTypeOf = (path: string): string | null =>
+  PICTURE_TYPES[path.split(".").pop()?.toLowerCase() ?? ""] ?? null;
+
+/**
+ * Whether a drop on the desktop window is this box's: the box under it, or, when it landed on no
+ * box, the one with the caret. Tauri hands over the platform's own units, typed physical on all of
+ * them: client pixels on Windows, logical pixels on macOS and Linux.
+ *
+ * ponytail: page zoom is not taken out on macOS and Linux, so in a zoomed window the point can miss
+ * the box under the cursor; it then lands on no box, and the box with the caret takes the picture.
+ */
+const isDropFor = (element: HTMLTextAreaElement, { x, y }: { x: number; y: number }): boolean => {
+  const scale = /windows/i.test(navigator.userAgent) ? window.devicePixelRatio : 1;
+  const under = document.elementFromPoint(x / scale, y / scale)?.closest("[data-pictures]");
+  return under ? under === element : document.activeElement === element;
+};
+
+/**
+ * Pictures dropped on this box in the desktop window. Tauri takes every file drop there for itself
+ * and hands the page the paths, which is the only way one reaches a note at all: WebKitGTK gives a
+ * page neither the file nor its path. `src-tauri/src/lib.rs` allows reading exactly those paths.
+ * Returns the way to stop listening.
+ */
+export const takeDroppedPictures = (
+  box: { readonly current: HTMLTextAreaElement | null },
+  take: (files: File[]) => void,
+  fail: () => void,
+): (() => void) => {
+  if (!isDesktopApp()) return () => {};
+  let stop: (() => void) | undefined;
+  let stopped = false;
+  // Imported here rather than at the top so the web build never loads a bridge to a Rust side that
+  // is not there.
+  void Promise.all([import("@tauri-apps/api/webview"), import("@tauri-apps/plugin-fs")])
+    .then(([{ getCurrentWebview }, { readFile }]) =>
+      getCurrentWebview().onDragDropEvent(async ({ payload }) => {
+        const element = box.current;
+        if (payload.type !== "drop" || !element || !isDropFor(element, payload.position)) return;
+        const pictures = payload.paths.flatMap((path) => {
+          const type = pictureTypeOf(path);
+          return type === null ? [] : [{ path, type }];
+        });
+        if (pictures.length === 0) return;
+        try {
+          const files = await Promise.all(
+            pictures.map(
+              async ({ path, type }) =>
+                new File([(await readFile(path)) as BlobPart], path.split(/[\\/]/).pop() ?? "", {
+                  type,
+                }),
+            ),
+          );
+          take(files);
+        } catch {
+          fail();
+        }
+      }),
+    )
+    .then((unlisten) => {
+      if (stopped) unlisten();
+      else stop = unlisten;
+    })
+    .catch((cause) => console.error("[echo] dropped pictures cannot be heard:", cause));
+  return () => {
+    stopped = true;
+    stop?.();
+  };
+};
 
 export type ShownImage = { url: string; width: number; height: number };
 

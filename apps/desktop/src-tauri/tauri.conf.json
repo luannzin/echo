@@ -13,7 +13,6 @@
       {
         "title": "echo",
         "zoomHotkeysEnabled": true,
-        "dragDropEnabled": false,
         "width": 960,
         "height": 700,
         "minWidth": 600,

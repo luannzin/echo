@@ -32,7 +32,8 @@ use fastembed::{
     InitOptionsUserDefined, Pooling, QuantizationMode, TextEmbedding, TokenizerFiles,
     UserDefinedEmbeddingModel,
 };
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, DragDropEvent, Manager, State, WindowEvent};
+use tauri_plugin_fs::FsExt;
 use tauri_plugin_window_state::StateFlags;
 
 /// How much of a note reaches the tokenizer, in tokens. The browser runtime truncates to the same
@@ -319,6 +320,19 @@ pub fn run() {
         .on_page_load(|_webview, _payload| {
             #[cfg(target_os = "linux")]
             check_spelling(_webview);
+        })
+        // A file dropped on a window, and only that file, becomes readable by it. Tauri takes the
+        // drop and hands the page its paths; WebKitGTK would hand the page neither the file nor its
+        // path, so this is how a picture dropped on a note gets to it. Tauri allows the paths in
+        // its own asset scope, not in the fs plugin's. This runs in the same turn that tells the
+        // page of the drop, so the read the page sends back is handled after it.
+        .on_window_event(|window, event| {
+            if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
+                let scope = window.fs_scope();
+                for path in paths {
+                    let _ = scope.allow_file(path);
+                }
+            }
         })
         .manage(Model(Mutex::new(None)))
         // The MCP server: a door other programs can knock on, closed until the reader opens it in

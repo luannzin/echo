@@ -1605,9 +1605,9 @@ const Page = () => {
     };
   }, [changeView, toggleNavigation, toggleIntelligence, undo]);
 
-  // A file dropped anywhere but a box that takes pictures would be opened by the window in place of
-  // echo — in a browser tab, and in the desktop window, which has no way back from it. A box that
-  // takes the drop has already cancelled it by the time it bubbles here.
+  // A file dropped anywhere but a box that takes pictures would be opened by the browser tab in place
+  // of echo. A box that takes the drop has already cancelled it by the time it bubbles here. The
+  // desktop window never gets this far: Tauri takes every file drop before the page sees it.
   useEffect(() => {
     const refuse = (event: DragEvent) => {
       if (event.defaultPrevented || !event.dataTransfer?.types.includes("Files")) return;

@@ -26,7 +26,7 @@ import { SlashMenu } from "@/shared/_components/slash-menu";
 import { slashOptionId } from "@/shared/_components/slash-option";
 import { useCompletion } from "@/shared/lib/completion";
 import { copy } from "@/shared/lib/i18n";
-import { pictureHandlers, placePictures } from "@/shared/lib/images";
+import { pictureHandlers, placePictures, takeDroppedPictures } from "@/shared/lib/images";
 import { isRedoChord, isUndoChord } from "@/shared/lib/shortcuts";
 import type { SlashCommand } from "@/shared/lib/slash";
 import { numeric } from "@/shared/lib/styles";
@@ -130,28 +130,37 @@ export const Composer = ({
   /** Something the box has to say for a moment. Carries when, so saying it twice reads as twice. */
   const [notice, setNotice] = useState<{ text: string; at: number } | null>(null);
 
-  const say = (text: string) => {
+  const say = useCallback((text: string) => {
     const at = performance.now();
     setNotice({ text, at });
     setTimeout(() => setNotice((current) => (current?.at === at ? null : current)), NOTICE_MS);
-  };
+  }, []);
 
   /** Every change a person made, which is the only kind worth being able to take back. */
-  const edit = (text: string, caret: number) => {
+  const edit = useCallback((text: string, caret: number) => {
     history.current = record(history.current, { text, caret }, Date.now());
     setDraft(text);
-  };
+  }, []);
 
-  const addPictures = (files: File[]) =>
-    void placePictures(
-      files,
-      textarea,
-      (text, caret) => {
-        edit(text, caret);
-        requestAnimationFrame(() => textarea.current?.setSelectionRange(caret, caret));
-      },
-      () => say(copy().editor.imageFailed),
-    );
+  // Stable, like `edit` and `say` under it, so the desktop drop below is listened for once.
+  const addPictures = useCallback(
+    (files: File[]) =>
+      void placePictures(
+        files,
+        textarea,
+        (text, caret) => {
+          edit(text, caret);
+          requestAnimationFrame(() => textarea.current?.setSelectionRange(caret, caret));
+        },
+        () => say(copy().editor.imageFailed),
+      ),
+    [edit, say],
+  );
+
+  useEffect(
+    () => takeDroppedPictures(textarea, addPictures, () => say(copy().editor.imageFailed)),
+    [addPictures, say],
+  );
 
   /** Puts a step on screen, caret and all. False when there was no step to take. */
   const walk = (next: History | null): boolean => {

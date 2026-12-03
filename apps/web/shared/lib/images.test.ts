@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { pictureHandlers } from "./images";
+import { pictureHandlers, pictureTypeOf } from "./images";
 
 const png = new File([new Uint8Array([1])], "shot.png", { type: "image/png" });
 const svg = new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" });
@@ -66,4 +66,12 @@ test("dragging words over the box is left to the browser", () => {
   const files = drop([png]);
   handlers.onDragOver(files.shaped);
   expect(files.record.prevented).toBe(true);
+});
+
+test("a dropped file is a picture by its name, in any case and on any system", () => {
+  expect(pictureTypeOf("/home/ana/Pictures/receipt.JPG")).toBe("image/jpeg");
+  expect(pictureTypeOf("C:\\Users\\ana\\shot.png")).toBe("image/png");
+  expect(pictureTypeOf("/home/ana/bill.pdf")).toBeNull();
+  expect(pictureTypeOf("/home/ana/logo.svg")).toBeNull();
+  expect(pictureTypeOf("/home/ana/png")).toBeNull();
 });

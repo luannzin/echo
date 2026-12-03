@@ -1099,9 +1099,12 @@ Paste or drop a picture into the writing surface and it goes into the note.
 - **Copies carry them.** Markdown inlines each picture as a data URL, Word embeds it (converted to
   JPEG when stored as WebP, which Word cannot read), plain text writes `[picture]`.
 - **The desktop window draws them and takes a drop.** Its CSP lists `blob:` in `img-src`, which the
-  preview's object URLs need, and `dragDropEnabled` is off, because Tauri's own handler keeps a file
-  drop from ever reaching the page. A file dropped where nothing takes it is refused
-  (`app/page.tsx`) rather than opened in place of echo.
+  preview's object URLs need. A drop there is Tauri's, not the page's: WebKitGTK gives a page
+  neither a dropped file nor its path, and with the page's own handlers it pastes the path as text.
+  `takeDroppedPictures` (`shared/lib/images.ts`) hears Tauri's drop, picks the box under it (or the
+  one with the caret, when it lands on none) and reads the files, which `src-tauri/src/lib.rs` has
+  just allowed. In a browser tab a file dropped where nothing takes it is refused (`app/page.tsx`)
+  rather than opened in place of echo.
 - **The composer takes them too**, through the same paste and drop (`placePictures` and
   `pictureHandlers` in `shared/lib/images.ts`). It reads its draft without them, as the note will be
   read once stored: the word count, the chips and the related notes see words, not ids. A picture
