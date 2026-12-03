@@ -1068,7 +1068,11 @@ Three writing tools in one pass. Spell checking is the one readers asked for.
 - **`==highlights==`.** `apps/web/shared/lib/markdown.ts` is the one markdown reader now: marked's
   GFM plus a `mark` inline token, in its own `Marked` instance rather than a `marked.use` on the
   global. The preview draws it amber (`bg-warning`), never brand, because brand is what Ctrl F paints.
-  `Ctrl/Cmd Shift H` toggles the pen around the selection (`modules/editor/mark.ts`).
+  `Ctrl/Cmd Shift H` toggles the pen around the selection (`modules/editor/mark.ts`), and so does
+  the bar that appears over a selection in the writing surface (`mark-bar.tsx`), which prints the
+  chord to teach it. It shows only when the pen would do something: words on one line, once the
+  pointer lets go. Above the selection, and under it on a touch screen (`pointer-coarse`), where the
+  system's copy-and-paste menu sits above. It never takes focus, like the `/` menu.
 - **Copies as `.md`, `.txt` or `.docx`.** The editor's download button opens a menu, and the palette
   offers one command per format. `.txt` is `shared/lib/plain-text.ts`, the note's words with the
   markdown taken off. `.docx` is `shared/lib/word.ts` over the `docx` package, loaded only when a

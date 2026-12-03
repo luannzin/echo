@@ -70,6 +70,12 @@ export const isMarkChord = (event: KeyboardEvent): boolean =>
   !event.altKey &&
   event.key.toLowerCase() === "h";
 
+/** The highlighter chord as it is printed on the keys, and as `aria-keyshortcuts` names it. */
+export const markChord = (mac = onMac()): { printed: string; named: string } => ({
+  printed: `${mac ? "⌘" : "Ctrl"} ⇧ H`,
+  named: `${mac ? "Meta" : "Control"}+Shift+H`,
+});
+
 /**
  * Which shortcut a key press is, or null for the overwhelming majority that are simply someone
  * writing. Single-letter shortcuts never fire while text is being typed.

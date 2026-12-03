@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Tokens } from "marked";
 import { lex } from "@/shared/lib/markdown";
-import { toggleMark } from "./mark";
+import { isMarked, toggleMark } from "./mark";
 
 test("the pen goes around the selection and keeps it selected", () => {
   expect(toggleMark("buy milk today", 4, 8)).toEqual({
@@ -18,6 +18,12 @@ test("pressing it again takes the pen off", () => {
     start: 4,
     end: 8,
   });
+});
+
+test("the bar knows a highlight by the pen right around the words", () => {
+  expect(isMarked("buy ==milk== today", 6, 10)).toBe(true);
+  expect(isMarked("buy milk today", 4, 8)).toBe(false);
+  expect(isMarked("==buy==\nmilk", 2, 10)).toBe(false);
 });
 
 test("with nothing selected it leaves an empty pair with the caret inside", () => {

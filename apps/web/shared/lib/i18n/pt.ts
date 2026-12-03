@@ -162,6 +162,8 @@ export const pt: Dictionary = {
     closeFind: "Fechar a busca",
     noMatches: "Nenhuma ocorrência",
     matchCount: (at, total) => `${at} de ${total}`,
+    highlight: "Grifar",
+    removeHighlight: "Tirar grifo",
     deletedFromDatabase: "Fora do banco. Ctrl Z traz de volta.",
     pinFailed: "Não foi possível fixar esta nota",
     pinned: "Fixada na área de trabalho",

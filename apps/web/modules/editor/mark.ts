@@ -33,3 +33,7 @@ export const toggleMark = (text: string, from: number, to: number): Marked => {
     end: end + PEN.length,
   };
 };
+
+/** Whether the pen is already on these words: pressing it would take it off, and the text shrink. */
+export const isMarked = (text: string, from: number, to: number): boolean =>
+  toggleMark(text, from, to).text.length < text.length;

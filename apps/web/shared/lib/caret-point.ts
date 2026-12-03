@@ -33,7 +33,11 @@ const COPIED = [
 /** Where the caret is, in the surface's own coordinates, already allowing for how far it scrolled. */
 export type CaretPoint = { top: number; left: number; height: number };
 
-export const caretPoint = (surface: HTMLTextAreaElement): CaretPoint => {
+/** Where the caret is, or any other offset in the text — the far end of a selection, say. */
+export const caretPoint = (
+  surface: HTMLTextAreaElement,
+  at = surface.selectionStart,
+): CaretPoint => {
   const style = window.getComputedStyle(surface);
   const mirror = document.createElement("div");
 
@@ -46,11 +50,11 @@ export const caretPoint = (surface: HTMLTextAreaElement): CaretPoint => {
   mirror.style.height = "auto";
   mirror.style.visibility = "hidden";
 
-  mirror.textContent = surface.value.slice(0, surface.selectionStart);
+  mirror.textContent = surface.value.slice(0, at);
   const marker = document.createElement("span");
   // What comes after the caret has to be there too, or the last line wraps differently and the
   // marker sits at the wrong end of it. A stop stands in for nothing, so it always has a box.
-  marker.textContent = surface.value.slice(surface.selectionStart) || ".";
+  marker.textContent = surface.value.slice(at) || ".";
   mirror.appendChild(marker);
 
   document.body.appendChild(mirror);

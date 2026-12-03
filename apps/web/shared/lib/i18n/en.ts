@@ -168,6 +168,8 @@ export const en = {
     closeFind: "Close find",
     noMatches: "No matches",
     matchCount: (at: number, total: number) => `${at} of ${total}`,
+    highlight: "Highlight",
+    removeHighlight: "Remove highlight",
     deletedFromDatabase: "Gone from the database. Ctrl Z puts it back.",
     pinFailed: "This note could not be pinned",
     pinned: "Pinned to the desktop",

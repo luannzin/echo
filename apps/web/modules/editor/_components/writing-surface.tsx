@@ -4,6 +4,7 @@ import { parse } from "@echo/parser";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FindBar } from "@/modules/editor/_components/find-bar";
 import { FindMark } from "@/modules/editor/_components/find-mark";
+import { MarkBar } from "@/modules/editor/_components/mark-bar";
 import {
   type History,
   historyOf,
@@ -13,12 +14,13 @@ import {
   undo,
   undoableAt,
 } from "@/modules/editor/history";
-import { toggleMark } from "@/modules/editor/mark";
+import { isMarked, toggleMark } from "@/modules/editor/mark";
 import { lineAtOffset } from "@/modules/editor/markdown";
 import { readPlace, writePlace } from "@/modules/editor/session";
 import { GhostText } from "@/shared/_components/ghost-text";
 import { SlashMenu } from "@/shared/_components/slash-menu";
 import { slashOptionId } from "@/shared/_components/slash-option";
+import { type CaretPoint, caretPoint } from "@/shared/lib/caret-point";
 import { useCompletion } from "@/shared/lib/completion";
 import { copy } from "@/shared/lib/i18n";
 import {
@@ -106,6 +108,73 @@ export const WritingSurface = ({
   }, []);
 
   /**
+   * The highlighter bar's selection: where it starts and ends on screen, and whether the pen is
+   * already on it. Null whenever pressing the pen would do nothing.
+   */
+  const [selection, setSelection] = useState<{
+    start: CaretPoint;
+    end: CaretPoint;
+    room: number;
+    marked: boolean;
+  } | null>(null);
+  /** A pointer still dragging a selection out. The bar waits for it to be let go, not chase it. */
+  const dragging = useRef(false);
+
+  /**
+   * Read on every selection change, scroll and resize, because each of them moves the bar.
+   *
+   * ponytail: two mirror layouts a call (`caretPoint`), measured in WebKitGTK 2.52 at 0.9ms for a
+   * note of 2,000 characters, 1.8ms at 10,000 and 6.8ms at 50,000. Scrolling a selection in notes
+   * past that would want one layout a frame instead of two.
+   */
+  const showBar = useCallback(() => {
+    const element = textarea.current;
+    if (!element || dragging.current || document.activeElement !== element) {
+      return setSelection(null);
+    }
+    const { value, selectionStart: from, selectionEnd: to } = element;
+    const picked = value.slice(from, to);
+    // The pen takes one line and leaves the spaces at either end out (`toggleMark`): on anything
+    // else the button would do nothing.
+    if (picked.trim().length === 0 || picked.includes("\n")) return setSelection(null);
+    const start = caretPoint(element, from);
+    // A selection scrolled out of the box takes its bar with it.
+    if (start.top < 0 || start.top > element.clientHeight) return setSelection(null);
+    setSelection({
+      start,
+      end: caretPoint(element, to),
+      room: element.clientWidth,
+      marked: isMarked(value, from, to),
+    });
+  }, []);
+
+  // Let go of anywhere, often outside the box. A long press that selects on a touch screen can end
+  // in a cancel rather than an up, and without that the bar would wait for a drag that is over.
+  useEffect(() => {
+    const letGo = () => {
+      if (!dragging.current) return;
+      dragging.current = false;
+      showBar();
+    };
+    window.addEventListener("pointerup", letGo);
+    window.addEventListener("pointercancel", letGo);
+    return () => {
+      window.removeEventListener("pointerup", letGo);
+      window.removeEventListener("pointercancel", letGo);
+    };
+  }, [showBar]);
+
+  // The box, not the window: the sidebar and the split's divider change its width while the window
+  // stays the same size, and the lines rewrap under the selection either way.
+  useEffect(() => {
+    const element = textarea.current;
+    if (!element) return;
+    const watching = new ResizeObserver(() => showBar());
+    watching.observe(element);
+    return () => watching.disconnect();
+  }, [showBar]);
+
+  /**
    * This note's own undo history, taken from outside the component so that walking away and coming
    * back does not empty it. The browser's stack belongs to the textarea element, and the element is
    * remounted every time another note is opened — which is precisely when someone reaches for
@@ -170,6 +239,20 @@ export const WritingSurface = ({
     if (element) onWrite?.(element.value, lineAtOffset(element.value, element.selectionStart));
     remember();
   }, [onWrite, remember]);
+
+  /** The highlighter pen on the selection, from the chord or from the bar: one change either way. */
+  const mark = useCallback(() => {
+    const element = textarea.current;
+    if (!element) return;
+    const next = toggleMark(element.value, element.selectionStart, element.selectionEnd);
+    edit(next.text, next.end);
+    completion.reset();
+    requestAnimationFrame(() => {
+      textarea.current?.setSelectionRange(next.start, next.end);
+      // Moved from script, which React's `onSelect` does not always hear: the bar is told here.
+      showBar();
+    });
+  }, [edit, completion.reset, showBar]);
 
   /** Puts a step from the history on screen, caret and all. False when there was no step to take. */
   const walk = useCallback(
@@ -364,9 +447,22 @@ export const WritingSurface = ({
           completion.refresh();
           slash.refresh();
           report();
+          showBar();
         }}
-        // The page moving under a still caret is half of where the reader was.
-        onScroll={remember}
+        onPointerDown={(event) => {
+          // Only the primary button drags a selection out; a right click is left to its menu.
+          if (event.button !== 0) return;
+          dragging.current = true;
+          setSelection(null);
+        }}
+        // Back from another window, or from the find box, the selection is still there: so is its bar.
+        onFocus={showBar}
+        onBlur={() => setSelection(null)}
+        onScroll={() => {
+          // The page moving under a still caret is half of where the reader was.
+          remember();
+          showBar();
+        }}
         {...pictureHandlers(addPictures)}
         onKeyDown={(event) => {
           // The menu answers first: while it is open, Enter is choosing from it.
@@ -386,11 +482,7 @@ export const WritingSurface = ({
           }
           if (isMarkChord(event.nativeEvent)) {
             event.preventDefault();
-            const element = event.currentTarget;
-            const next = toggleMark(element.value, element.selectionStart, element.selectionEnd);
-            edit(next.text, next.end);
-            completion.reset();
-            requestAnimationFrame(() => textarea.current?.setSelectionRange(next.start, next.end));
+            mark();
             return;
           }
           const undoing = isUndoChord(event.nativeEvent);
@@ -416,6 +508,17 @@ export const WritingSurface = ({
         spellCheck
         className={`relative ${className} outline-none placeholder:text-muted-foreground`}
       />
+
+      {/* The `/` menu wins the spot beside the words: two things floating there is one too many. */}
+      {selection !== null && !slash.open ? (
+        <MarkBar
+          start={selection.start}
+          end={selection.end}
+          room={selection.room}
+          marked={selection.marked}
+          onMark={mark}
+        />
+      ) : null}
 
       {slash.open ? (
         <SlashMenu
