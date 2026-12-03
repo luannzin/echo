@@ -1058,7 +1058,7 @@ file at another ratio makes the browser reserve the wrong box and the page jump.
 stays in both READMEs, which still show it.
 
 ### Writing tools — spelling, highlights, copies
-Three things readers asked for while using it, in one pass.
+Three writing tools in one pass. Spell checking is the one readers asked for.
 
 - **Spell checking is on** in the composer, the writing surface and the sticky note. The words come
   from the platform: WebView2 and WKWebView check `spellcheck` fields by themselves, a browser uses
@@ -1092,6 +1092,8 @@ Paste or drop a picture into the writing surface and it goes into the note.
   every picture over a day old that no note's text contains. Never during a session: a picture
   pasted into words not yet saved, or in a note Ctrl Z is about to bring back, has no note pointing
   at it for a while — and the day covers a second tab reading a snapshot without the newest note.
+  It is a text scan of the notes per picture, and the queries the app opens with wait behind it:
+  over 10,000 notes, 115ms for 20 pictures and 690ms for 200 (PGlite under Bun).
 - A paste that carries words as well as a picture (a spreadsheet cell, a stretch of a web page)
   pastes the words.
 - **Copies carry them.** Markdown inlines each picture as a data URL, Word embeds it (converted to

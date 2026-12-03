@@ -402,7 +402,7 @@ export const WritingSurface = ({
         aria-activedescendant={slash.open ? slashOptionId(MENU_ID, slash.active) : undefined}
         placeholder={copy().composer.writeAnything}
         // The system's own dictionary, red underline and right-click suggestions included. Notes
-        // are prose, and a note taker that lets typos through is the first thing writers asked for.
+        // are prose, and spell checking is what writers asked for.
         spellCheck
         className={`relative ${className} outline-none placeholder:text-muted-foreground`}
       />
