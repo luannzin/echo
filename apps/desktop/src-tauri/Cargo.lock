@@ -993,6 +993,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "fastembed",
+ "gtk",
  "rmcp",
  "serde",
  "serde_json",

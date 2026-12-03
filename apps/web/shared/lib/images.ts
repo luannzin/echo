@@ -41,6 +41,36 @@ export const placePictures = async (
   }
 };
 
+/** What a picture's first bytes say it is, or null when it is not a picture echo takes. */
+export const pictureTypeIn = (bytes: Uint8Array): string | null => {
+  const at = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
+  if (at(0, 4) === "\x89PNG") return "image/png";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (at(0, 4) === "GIF8") return "image/gif";
+  if (at(0, 4) === "RIFF" && at(8, 12) === "WEBP") return "image/webp";
+  if (at(4, 12) === "ftypavif") return "image/avif";
+  if (at(0, 2) === "BM") return "image/bmp";
+  return null;
+};
+
+/**
+ * The picture on the clipboard, read by the desktop side. WebKitGTK hands a page's `paste` event no
+ * picture: measured on 2.52, a screenshot arrives with no types, a browser's "copy image" as
+ * `text/html` alone and a copied file as its path. Null when there is none to paste, and on hosts
+ * whose webview hands the picture over itself, where the Rust side answers with nothing.
+ */
+const pastedPicture = async (): Promise<File | null> => {
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const bytes = new Uint8Array(await invoke<ArrayBuffer>("pasted_picture"));
+    const type = pictureTypeIn(bytes);
+    return type === null ? null : new File([bytes], "pasted", { type });
+  } catch (cause) {
+    console.error("[echo] the clipboard could not be read:", cause);
+    return null;
+  }
+};
+
 /**
  * What a text box needs to take pictures, handed to `<textarea>` as they are. The data attribute is
  * how a drop on the desktop window finds the box it landed on.
@@ -52,9 +82,18 @@ export const pictureHandlers = (take: (files: File[]) => void) => ({
     // beside the words. The words are what was meant.
     if (event.clipboardData.getData("text/plain")) return;
     const pictures = picturesIn(event.clipboardData);
-    if (pictures.length === 0) return;
+    if (pictures.length > 0) {
+      event.preventDefault();
+      take(pictures);
+      return;
+    }
+    // The desktop window's own webview may have hidden the picture (`pastedPicture`), so a paste
+    // with no words and no picture in it is asked of the native side instead.
+    if (!isDesktopApp()) return;
     event.preventDefault();
-    take(pictures);
+    void pastedPicture().then((picture) => {
+      if (picture) take([picture]);
+    });
   },
   // Allowing the drop is what lets it happen at all; without it the browser opens the file.
   onDragOver: (event: React.DragEvent<HTMLTextAreaElement>) => {

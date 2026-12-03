@@ -297,6 +297,67 @@ fn check_spelling<R: tauri::Runtime>(webview: &tauri::Webview<R>) {
     });
 }
 
+/// What the clipboard holds that a note can take as a picture: the picture itself, or a picture
+/// file copied in a file manager.
+#[cfg(target_os = "linux")]
+enum Clipped {
+    Png(Vec<u8>),
+    File(std::path::PathBuf),
+}
+
+/// Reads the clipboard through GTK, which must happen on the main thread, and so must anything
+/// done with the pixbuf it hands back.
+#[cfg(target_os = "linux")]
+fn clipped_picture() -> Option<Clipped> {
+    use gtk::{gdk, gdk_pixbuf::Pixbuf, glib};
+    let clipboard = gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD);
+    if let Some(picture) = clipboard.wait_for_image() {
+        // The lightest compression there is: the web app shrinks it to WebP straight after.
+        return picture
+            .save_to_bufferv("png", &[("compression", "1")])
+            .ok()
+            .map(Clipped::Png);
+    }
+    clipboard
+        .wait_for_uris()
+        .iter()
+        .filter_map(|uri| glib::filename_from_uri(uri).ok().map(|(path, _)| path))
+        .find(|path| Pixbuf::file_info(path).is_some())
+        .map(Clipped::File)
+}
+
+/// The picture on the clipboard, for a paste the page could not read itself: WebKitGTK hands a
+/// page's `paste` event no picture at all. Measured on 2.52: a screenshot arrives with no types, a
+/// browser's "copy image" as `text/html` alone, a copied file as its path. GTK reads all three.
+/// Empty when there is no picture, and on every other platform, whose webview hands it over.
+#[tauri::command]
+async fn pasted_picture(app: AppHandle) -> tauri::ipc::Response {
+    #[cfg(target_os = "linux")]
+    {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        if app
+            .run_on_main_thread(move || {
+                let _ = sender.send(clipped_picture());
+            })
+            .is_ok()
+        {
+            // A copied photo is read here rather than on the main thread, which would stall the
+            // window for as long as the disk takes.
+            let bytes = tauri::async_runtime::spawn_blocking(move || match receiver.recv() {
+                Ok(Some(Clipped::Png(bytes))) => bytes,
+                Ok(Some(Clipped::File(path))) => fs::read(path).unwrap_or_default(),
+                _ => Vec::new(),
+            })
+            .await
+            .unwrap_or_default();
+            return tauri::ipc::Response::new(bytes);
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = app;
+    tauri::ipc::Response::new(Vec::new())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -344,6 +405,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             embed,
+            pasted_picture,
             mcp::mcp_ready,
             mcp::mcp_reply,
             mcp::mcp_start,

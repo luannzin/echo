@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { pictureHandlers, pictureTypeOf } from "./images";
+import { pictureHandlers, pictureTypeIn, pictureTypeOf } from "./images";
 
 const png = new File([new Uint8Array([1])], "shot.png", { type: "image/png" });
 const svg = new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" });
@@ -74,4 +74,26 @@ test("a dropped file is a picture by its name, in any case and on any system", (
   expect(pictureTypeOf("/home/ana/bill.pdf")).toBeNull();
   expect(pictureTypeOf("/home/ana/logo.svg")).toBeNull();
   expect(pictureTypeOf("/home/ana/png")).toBeNull();
+});
+
+test("a pasted picture's type is read from its first bytes", () => {
+  const bytes = (...head: (number | string)[]) =>
+    Uint8Array.from(
+      head.flatMap((part) =>
+        typeof part === "string" ? [...part].map((c) => c.charCodeAt(0)) : [part],
+      ),
+    );
+  expect(pictureTypeIn(bytes(0x89, "PNG\r\n"))).toBe("image/png");
+  expect(pictureTypeIn(bytes(0xff, 0xd8, 0xff, 0xe0))).toBe("image/jpeg");
+  expect(pictureTypeIn(bytes("RIFF", 0, 0, 0, 0, "WEBPVP8 "))).toBe("image/webp");
+  expect(pictureTypeIn(bytes("<svg xmlns"))).toBeNull();
+  expect(pictureTypeIn(new Uint8Array())).toBeNull();
+});
+
+test("in a browser, a paste with neither words nor a picture is left to the browser", () => {
+  const { handlers, taken } = box();
+  const { shaped, record } = paste("", []);
+  handlers.onPaste(shaped);
+  expect(taken).toHaveLength(0);
+  expect(record.prevented).toBe(false);
 });

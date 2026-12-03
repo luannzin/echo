@@ -1107,6 +1107,12 @@ Paste or drop a picture into the writing surface and it goes into the note.
   one with the caret, when it lands on none) and reads the files, which `src-tauri/src/lib.rs` has
   just allowed. In a browser tab a file dropped where nothing takes it is refused (`app/page.tsx`)
   rather than opened in place of echo.
+- **A paste there asks the desktop side** when it carries neither words nor a picture, which on
+  Linux is every picture: WebKitGTK hides a screenshot, a browser's "copy image" and a copied file
+  from the page alike. `pasted_picture` reads the clipboard through GTK; the page checks the first
+  bytes for what it got (`pictureTypeIn`). Driven in the desktop build on an Xvfb display with
+  XTEST input: a screenshot pasted, a copied file pasted and a file dropped all land in the
+  composer, and the preview draws them.
 - **The composer takes them too**, through the same paste and drop (`placePictures` and
   `pictureHandlers` in `shared/lib/images.ts`). It reads its draft without them, as the note will be
   read once stored: the word count, the chips and the related notes see words, not ids. A picture

@@ -43,6 +43,9 @@ uuid = { version = "1", features = ["v4"] }
 # so this adds no second copy of WebKit — only the handle to reach it.
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "2.0"
+# Pasting a picture on Linux: WebKitGTK hands the page none, so the clipboard is read through GTK
+# (`pasted_picture` in `src/lib.rs`). The version tao and wry already link, so nothing new is built.
+gtk = "0.18"
 
 [profile.release]
 opt-level = "s"
