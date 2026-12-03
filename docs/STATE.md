@@ -1093,7 +1093,7 @@ Paste or drop a picture into the writing surface and it goes into the note.
   pasted into words not yet saved, or in a note Ctrl Z is about to bring back, has no note pointing
   at it for a while — and the day covers a second tab reading a snapshot without the newest note.
   It is a text scan of the notes per picture, and the queries the app opens with wait behind it:
-  over 10,000 notes, 115ms for 20 pictures and 690ms for 200 (PGlite under Bun).
+  `scripts/bench.ts 10000` puts it at 620ms for 200 pictures over 10,000 notes, PGlite under Bun.
 - A paste that carries words as well as a picture (a spreadsheet cell, a stretch of a web page)
   pastes the words.
 - **Copies carry them.** Markdown inlines each picture as a data URL, Word embeds it (converted to
