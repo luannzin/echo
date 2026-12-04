@@ -70,7 +70,7 @@ bun run dev
 
 O app fica em http://localhost:3000 e o site em http://localhost:3001. Não há `.env` para preencher nem conta para criar.
 
-Para a versão desktop, `bun run dev:desktop` abre a janela Tauri e `bun run build:desktop` empacota. Ela também pede uma toolchain Rust e, no Linux, `webkit2gtk-4.1`, `gtk+-3.0` e `libsoup-3.0`. As builds com tag ficam em [Releases](https://github.com/luannzin/echo/releases/latest), feitas pela CI e não à mão: um binário Linux só roda na glibc contra a qual foi compilado ou mais nova, então um compilado na sua própria máquina normalmente não abre em nenhuma outra. As builds Linux publicadas são feitas no Ubuntu 24.04 e pedem glibc 2.39 ou mais nova (Debian 13, Ubuntu 24.04, Fedora 39); o piso é do ONNX Runtime, que não linka contra nada mais antigo.
+Para a versão desktop, `bun run dev:desktop` abre a janela Tauri e `bun run build:desktop` empacota. Ela também pede uma toolchain Rust e, no Linux, `webkit2gtk-4.1`, `gtk+-3.0` e `libsoup-3.0`. As builds com tag ficam em [Releases](https://github.com/luannzin/echo/releases/latest), feitas pela CI e não à mão: um binário Linux só roda na glibc contra a qual foi compilado ou mais nova, então um compilado na sua própria máquina normalmente não abre em nenhuma outra. As builds Linux publicadas são feitas no Ubuntu 24.04 e pedem glibc 2.39 ou mais nova (Debian 13, Ubuntu 24.04, Fedora 39); o piso é do ONNX Runtime, que não linka contra nada mais antigo. No Linux, o corretor lê os dicionários hunspell do sistema: sem `hunspell-pt-br`, ele corrige só inglês.
 
 **O único download.** O `multilingual-e5-small` (cerca de 120 MB) vem do Hugging Face na primeira busca por sentido e depois fica no cache do navegador. Escrever, arquivar e buscar por palavra funcionam antes disso. Ele é multilíngue de propósito: notas em pt-BR precisam ser encontradas tão bem quanto notas em inglês.
 
@@ -179,11 +179,11 @@ Um pacote de domínio nunca guarda uma frase: o `@echo/search` devolve códigos 
 
 ## Situação
 
-**Funciona hoje.** Captura, busca, notas relacionadas, pastas aninhadas, triagem na Entrada, tarefas, linha do tempo, configurações, modo editor, a superfície de escrita e os comandos com barra, dois idiomas, o PWA e a casca desktop. Tudo local, na sua máquina.
+**Funciona hoje.** Captura, busca, notas relacionadas, pastas aninhadas, triagem na Entrada, tarefas, linha do tempo, configurações, modo editor, a superfície de escrita e os comandos com barra, corretor ortográfico e grifos, imagens nas notas, cópias em Markdown, texto simples ou Word, dois idiomas, o PWA e a casca desktop. Tudo local, na sua máquina.
 
 **A seguir: sync.** Um protocolo de log de mudanças, um servidor Postgres rodando as mesmas migrations, tratamento explícito de conflito e autenticação. Não entrega nada até estar pronto, então fica por último.
 
-**Ainda não construído.** Projetos como entidade própria, e CI. O [docs/STATE.md](docs/STATE.md) mantém a lista honesta de lacunas e dívidas, e é a primeira coisa a ler antes de mexer em qualquer coisa.
+**Ainda não construído.** Projetos como entidade própria. O [docs/STATE.md](docs/STATE.md) mantém a lista honesta de lacunas e dívidas, e é a primeira coisa a ler antes de mexer em qualquer coisa.
 
 ---
 
@@ -211,11 +211,13 @@ bun run typecheck && bun run lint && bun run test
 
 Leia o [AGENTS.md](AGENTS.md) primeiro. É o contrato de trabalho, e toda pasta que tem um próprio está indexada no fim dele. A versão curta: só TypeScript, arrow functions, um componente por arquivo, o Biome decide a formatação, mudança de schema passa por `bun run --cwd packages/db db:generate`, e cada palavra da interface vem de `apps/web/shared/lib/i18n`.
 
+O corretor ortográfico, os grifos, as cópias em Word e as imagens nas notas vieram de [di0rio](https://github.com/di0rio) no [#1](https://github.com/luannzin/echo/pull/1), a primeira mudança que o echo recebeu de fora. Obrigado.
+
 ---
 
 ## Apoie
 
-echo é gratuito, sem conta e sem plano pago. Vai continuar assim, e é feito por uma pessoa só, em aberto.
+echo é gratuito, sem conta e sem plano pago. Vai continuar assim, e é mantido por uma pessoa só, em aberto.
 
 Se ele te poupou uma tarde, [me pague um café](https://buymeacoffee.com/luannzin). Uma vez só, sem assinatura.
 

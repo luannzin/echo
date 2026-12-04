@@ -70,7 +70,7 @@ bun run dev
 
 The app is at http://localhost:3000 and the marketing site at http://localhost:3001. There is no `.env` to fill in and no account to create.
 
-For the desktop build, `bun run dev:desktop` opens the Tauri window and `bun run build:desktop` packages it. It also wants a Rust toolchain, and on Linux `webkit2gtk-4.1`, `gtk+-3.0` and `libsoup-3.0`. Tagged builds land under [Releases](https://github.com/luannzin/echo/releases/latest), built by CI rather than by hand — a Linux binary runs only on the glibc it was built against or newer, so one built on your own machine usually starts nowhere but your own machine. The released Linux builds are made on Ubuntu 24.04 and need glibc 2.39 or newer (Debian 13, Ubuntu 24.04, Fedora 39); the floor is ONNX Runtime's, which will not link against anything older.
+For the desktop build, `bun run dev:desktop` opens the Tauri window and `bun run build:desktop` packages it. It also wants a Rust toolchain, and on Linux `webkit2gtk-4.1`, `gtk+-3.0` and `libsoup-3.0`. Tagged builds land under [Releases](https://github.com/luannzin/echo/releases/latest), built by CI rather than by hand — a Linux binary runs only on the glibc it was built against or newer, so one built on your own machine usually starts nowhere but your own machine. The released Linux builds are made on Ubuntu 24.04 and need glibc 2.39 or newer (Debian 13, Ubuntu 24.04, Fedora 39); the floor is ONNX Runtime's, which will not link against anything older. On Linux, spell check reads the system's hunspell dictionaries: without `hunspell-pt-br` it checks English only.
 
 **The one download.** `multilingual-e5-small` (about 120 MB) is fetched from Hugging Face the first time you search by meaning, then cached by the browser. Writing, filing and word search all work before it lands. It is multilingual on purpose: notes written in pt-BR have to search as well as notes written in English.
 
@@ -179,11 +179,11 @@ A domain package never holds a sentence: `@echo/search` returns reason codes, an
 
 ## Status
 
-**Works today.** Capture, search, related notes, nested folders, Inbox triage, tasks, the timeline, settings, editor mode, the writing surface and slash commands, two languages, the PWA and the desktop shell. All of it locally, on your machine.
+**Works today.** Capture, search, related notes, nested folders, Inbox triage, tasks, the timeline, settings, editor mode, the writing surface and slash commands, spell check and highlights, pictures in notes, copies as Markdown, plain text or Word, two languages, the PWA and the desktop shell. All of it locally, on your machine.
 
 **Next: sync.** A change-log protocol, a Postgres server running the same migrations, explicit conflict handling and auth. It delivers nothing until it is finished, so it goes last.
 
-**Not built yet.** Projects as an entity of their own, and CI. [docs/STATE.md](docs/STATE.md) keeps the honest list of gaps and debt, and it is the first thing to read before touching anything.
+**Not built yet.** Projects as an entity of their own. [docs/STATE.md](docs/STATE.md) keeps the honest list of gaps and debt, and it is the first thing to read before touching anything.
 
 ---
 
@@ -209,11 +209,13 @@ bun run typecheck && bun run lint && bun run test
 
 Read [AGENTS.md](AGENTS.md) first. It is the working contract, and every folder with one of its own is indexed at the bottom. The short version: TypeScript only, arrow functions, one component per file, Biome decides formatting, schema changes go through `bun run --cwd packages/db db:generate`, and every word the interface says comes from `apps/web/shared/lib/i18n`.
 
+Spell check, highlights, Word copies and pictures in notes came from [di0rio](https://github.com/di0rio) in [#1](https://github.com/luannzin/echo/pull/1), the first change echo took from outside. Thank you.
+
 ---
 
 ## Support
 
-echo is free, has no account and no paid tier. It stays that way, and it is made by one person in the open.
+echo is free, has no account and no paid tier. It stays that way, and it is maintained by one person in the open.
 
 If it saved you an afternoon, [buy me a coffee](https://buymeacoffee.com/luannzin). One off, no subscription.
 
