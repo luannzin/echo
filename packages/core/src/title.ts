@@ -1,3 +1,5 @@
+import { withoutImages } from "./images";
+
 const MAX_TITLE_LENGTH = 120;
 
 /**
@@ -5,7 +7,8 @@ const MAX_TITLE_LENGTH = 120;
  * marks and list bullets stripped. An empty note has an empty title, and the UI shows "Untitled".
  */
 export const deriveTitle = (content: string): string => {
-  for (const line of content.split("\n")) {
+  // A note that opens on a picture is titled by the first words under it.
+  for (const line of withoutImages(content).split("\n")) {
     const text = line
       .replace(/^\s*#{1,6}\s+/, "")
       .replace(/^\s*[-*+]\s+(\[[ xX]\]\s+)?/, "")

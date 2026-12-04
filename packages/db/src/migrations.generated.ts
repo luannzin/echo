@@ -38,4 +38,8 @@ export const migrations: Migration[] = [
     version: "0008_low_thaddeus_ross",
     sql: 'CREATE TABLE "note_temporal" (\n\t"note_id" uuid PRIMARY KEY NOT NULL,\n\t"parsed_at" timestamp with time zone DEFAULT now() NOT NULL,\n\t"mentions" jsonb DEFAULT \'[]\'::jsonb NOT NULL\n);\n--> statement-breakpoint\nCREATE TABLE "observations" (\n\t"id" uuid PRIMARY KEY NOT NULL,\n\t"workspace_id" uuid DEFAULT \'00000000-0000-0000-0000-000000000001\' NOT NULL,\n\t"type" text NOT NULL,\n\t"subject" text NOT NULL,\n\t"at" timestamp with time zone DEFAULT now() NOT NULL\n);\n--> statement-breakpoint\nALTER TABLE "note_temporal" ADD CONSTRAINT "note_temporal_note_id_notes_id_fk" FOREIGN KEY ("note_id") REFERENCES "public"."notes"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint\nCREATE INDEX "observations_subject_idx" ON "observations" USING btree ("type","subject","at");',
   },
+  {
+    version: "0009_special_selene",
+    sql: 'CREATE TABLE "images" (\n\t"id" uuid PRIMARY KEY NOT NULL,\n\t"workspace_id" uuid DEFAULT \'00000000-0000-0000-0000-000000000001\' NOT NULL,\n\t"type" text NOT NULL,\n\t"width" integer NOT NULL,\n\t"height" integer NOT NULL,\n\t"bytes" "bytea" NOT NULL,\n\t"created_at" timestamp with time zone DEFAULT now() NOT NULL\n);\n',
+  },
 ];

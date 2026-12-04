@@ -168,6 +168,28 @@ const main = async () => {
   }
 
   console.log("");
+
+  // The sweep the app runs as it opens, which every query after it waits behind. Every picture is
+  // two days old, so all of them are old enough to go; half are pointed at from a note.
+  const PICTURES = 200;
+  await time(`seed ${PICTURES} pictures`, async () => {
+    for (let p = 0; p < PICTURES; p++) {
+      const id = randomUUID();
+      await db.execute(
+        `insert into images (id, workspace_id, type, width, height, bytes, created_at) values ('${id}','${DEFAULT_WORKSPACE_ID}','image/webp',1,1,'\\x00',now() - interval '2 days')` as never,
+      );
+      if (p % 2 === 0) {
+        const noteId = noteIds[Math.floor(rng() * noteIds.length)];
+        await db.execute(
+          `update notes set content = content || ' ![](img:${id})' where id = '${noteId}'` as never,
+        );
+      }
+    }
+  });
+  const swept = await time(`images.sweep() over ${PICTURES} pictures`, () => echo.images.sweep());
+  console.log(`          → ${swept} swept`);
+
+  console.log("");
   process.exit(0);
 };
 

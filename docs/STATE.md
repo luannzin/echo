@@ -1057,6 +1057,73 @@ other shot is cut to — `components/shot.tsx` writes those numbers down once fo
 file at another ratio makes the browser reserve the wrong box and the page jump. The timeline shot
 stays in both READMEs, which still show it.
 
+### Writing tools — spelling, highlights, copies
+Three writing tools in one pass. Spell checking is the one readers asked for.
+
+- **Spell checking is on** in the composer, the writing surface and the sticky note. The words come
+  from the platform: WebView2 and WKWebView check `spellcheck` fields by themselves, a browser uses
+  its own dictionary, and WebKitGTK is switched on from `src-tauri/src/lib.rs` on every page load,
+  in `pt_BR` and `en_US` at once. On Linux the dictionaries are the system's hunspell packages — a
+  machine without `hunspell-pt-br` checks English only.
+- **`==highlights==`.** `apps/web/shared/lib/markdown.ts` is the one markdown reader now: marked's
+  GFM plus a `mark` inline token, in its own `Marked` instance rather than a `marked.use` on the
+  global. The preview draws it amber (`bg-warning`), never brand, because brand is what Ctrl F paints.
+  `Ctrl/Cmd Shift H` toggles the pen around the selection (`modules/editor/mark.ts`), and so does
+  the bar that appears over a selection in the writing surface (`mark-bar.tsx`), which prints the
+  chord to teach it. It shows only when the pen would do something: words on one line, once the
+  pointer lets go. Above the selection, and under it on a touch screen (`pointer-coarse`), where the
+  system's copy-and-paste menu sits above. It never takes focus, like the `/` menu.
+- **Copies as `.md`, `.txt` or `.docx`.** The editor's download button opens a menu, and the palette
+  offers one command per format. `.txt` is `shared/lib/plain-text.ts`, the note's words with the
+  markdown taken off. `.docx` is `shared/lib/word.ts` over the `docx` package, loaded only when a
+  copy is made; headings, emphasis, highlights, links, lists, quotes, code and tables map to Word's
+  own. The desktop writes bytes for it, which is the `fs:allow-write-file` capability.
+
+### Pictures in notes
+Paste or drop a picture into the writing surface and it goes into the note.
+
+- **Shrunk before it is kept** (`apps/web/shared/lib/shrink.ts`): no side over 1600px, WebP at 0.8;
+  where WebKit cannot write WebP it is JPEG on white. A picture that needed no shrinking and is
+  already smaller than the re-encode is kept as it came. Measured in headless Chromium: a 4000x3000
+  noisy JPEG of 6.96MB stored at 1600x1200 and 474KB — noise is the worst case for any codec.
+- **Kept apart from the words.** Table `images` (migration `0009`), bytes as `bytea` with the
+  stored width and height. The note holds `![](img:<id>)` and nothing else of it.
+- **An id is not a word.** `withoutImages` (`@echo/core`) takes the references out of what the
+  title, the embeddings, the temporal parse, the phrase model, the vocabulary, the excerpts and the
+  list rows read. The full-text index still sees `img` and the id's hex — a search for those finds
+  notes with pictures.
+- **Let go when nothing points at them.** `images.sweep()` runs once as the app opens and deletes
+  every picture over a day old that no note's text contains. Never during a session: a picture
+  pasted into words not yet saved, or in a note Ctrl Z is about to bring back, has no note pointing
+  at it for a while — and the day covers a second tab reading a snapshot without the newest note.
+  The queries the app opens with wait behind it, so it reads the notes once: one pass collects
+  every `img:<id>` they hold, and the pictures not among them go. A scan of the notes per picture
+  took 620ms for 200 pictures over 10,000 notes; the one pass takes 49ms (`scripts/bench.ts
+  10000`, PGlite under Bun).
+- A paste that carries words as well as a picture (a spreadsheet cell, a stretch of a web page)
+  pastes the words.
+- **Copies carry them.** Markdown inlines each picture as a data URL, Word embeds it (converted to
+  JPEG when stored as WebP, which Word cannot read), plain text writes `[picture]`.
+- **The desktop window draws them and takes a drop.** Its CSP lists `blob:` in `img-src`, which the
+  preview's object URLs need. A drop there is Tauri's, not the page's: WebKitGTK gives a page
+  neither a dropped file nor its path, and with the page's own handlers it pastes the path as text.
+  `takeDroppedPictures` (`shared/lib/images.ts`) hears Tauri's drop, picks the box under it (or the
+  one with the caret, when it lands on none) and reads the files, which `src-tauri/src/lib.rs` has
+  just allowed. In a browser tab a file dropped where nothing takes it is refused (`app/page.tsx`)
+  rather than opened in place of echo.
+- **A paste there asks the desktop side** when it carries neither words nor a picture, which on
+  Linux is every picture: WebKitGTK hides a screenshot, a browser's "copy image" and a copied file
+  from the page alike. `pasted_picture` reads the clipboard through GTK; the page checks the first
+  bytes for what it got (`pictureTypeIn`). Driven in the desktop build on an Xvfb display with
+  XTEST input: a screenshot pasted, a copied file pasted and a file dropped all land in the
+  composer, and the preview draws them.
+- **The composer takes them too**, through the same paste and drop (`placePictures` and
+  `pictureHandlers` in `shared/lib/images.ts`). It reads its draft without them, as the note will be
+  read once stored: the word count, the chips and the related notes see words, not ids. A picture
+  that could not be added is said in the line under the box, and so is Enter pressed while one is
+  still being shrunk: the note waits, or it would go without the picture and the picture would
+  land in the next draft.
+
 ## In progress
 - **E2's simpler-mode half is unverified.** Written, typechecked, and never driven — see above.
   Still open from Phase 5: whether projects should be their
@@ -1139,6 +1206,10 @@ stays in both READMEs, which still show it.
 | 2026-08-26 | `naquela época` deliberately unread | unanchored: it names no span, and a span echo invented cannot be corrected |
 | 2026-08-26 | Weeks start Monday | a working week is what someone means by "semana passada" when they are looking for what they wrote |
 | 2026-08-26 | Tauri's Rust side is a window and nothing else | filesystem, notifications, tray and shortcuts arrive when a feature asks; the domain lives in the web app either way |
+| 2026-11-23 | Highlights written as `==words==` | what Obsidian, Typora and Bear already write, so pasted notes keep theirs; the note stays plain markdown |
+| 2026-11-23 | `.docx` through the `docx` package, imported on demand | a real Word file needs a zip writer and OOXML; hand-rolling either is more code to keep than the dependency, and it costs nothing until a copy is made |
+| 2026-11-23 | Pictures in their own table, referenced as `img:<id>` | the words stay words for every reader of them, and a note copied out of echo is still markdown |
+| 2026-11-23 | Unused pictures swept at open, by text match | a picture can be in several notes and in none for a moment; the notes' words are the only record that cannot drift |
 
 ## Open decisions
 - Rich editor engine for the post-MVP upgrade (Tiptap/ProseMirror vs BlockNote vs Lexical). Not

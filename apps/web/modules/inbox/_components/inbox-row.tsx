@@ -1,6 +1,6 @@
 "use client";
 
-import { folderPath } from "@echo/core";
+import { folderPath, withoutImages } from "@echo/core";
 import type { Destination } from "@echo/search";
 import type { Folder, Note } from "@echo/types";
 import { ArrowRight, FolderPlus, Sparkles } from "lucide-react";
@@ -75,7 +75,7 @@ export const InboxRow = memo(
           {/* Two lines of the note itself: deciding where something belongs means reading a little of
             it, and opening each one to remember what it was is the cost triage has to avoid. */}
           <span className="line-clamp-2 text-muted-foreground text-sm leading-6">
-            {note.content}
+            {withoutImages(note.content)}
           </span>
         </button>
 

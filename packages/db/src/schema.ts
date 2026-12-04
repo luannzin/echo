@@ -236,3 +236,19 @@ export const observations = pgTable(
   },
   (table) => [index("observations_subject_idx").on(table.type, table.subject, table.at)],
 );
+
+/**
+ * Pictures put into notes. The note's text holds `![](img:<id>)` and nothing else of the picture, so
+ * the search index, the title and the embeddings never read a byte of it. No foreign key to `notes`:
+ * one picture can be pasted into several notes, and which notes still point at it is answered by
+ * their text — see the repository's `sweep`.
+ */
+export const images = pgTable("images", {
+  id: uuid("id").primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().default(DEFAULT_WORKSPACE_ID),
+  type: text("type").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  bytes: bytes("bytes").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

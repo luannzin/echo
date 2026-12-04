@@ -3,8 +3,9 @@
 ## Purpose
 
 The Tauri shell around `apps/web/out`. It exists for the things a webview cannot do for itself, and
-for nothing else: the embedding model, the window frame, saving a file, and the MCP server that lets
-an assistant on this machine reach echo.
+for nothing else: the embedding model, the window frame, saving a file, switching on WebKitGTK's
+spell checker, handing over a picture that was dropped or pasted, and the MCP server that lets an
+assistant on this machine reach echo.
 
 ## Ownership
 
@@ -37,6 +38,22 @@ an assistant on this machine reach echo.
   validation, and a bearer token in the reader's config directory at `0600`. A local port is not an
   authentication boundary — every other process on the machine can reach it. The server is off until
   the reader turns it on in settings.
+- **A dropped file reaches the page as a path, and only that path becomes readable.** Tauri's own
+  drag-drop handler stays on, because the page cannot take a dropped file by itself: measured on
+  WebKitGTK 2.52, a file dragged from a file manager arrives with `types` of `text/uri-list` and
+  `text/html`, no `Files`, an empty `files` and an empty `text/uri-list` on `drop`. So
+  `on_window_event` in `src/lib.rs` puts each dropped path in the fs plugin's scope, and
+  `capabilities/default.json` grants `fs:allow-read-file` with no scope of its own: the page can read
+  a file the reader dropped on the window and nothing else on the disk.
+- **A pasted picture on Linux is read through GTK.** WebKitGTK hands a page's `paste` event no
+  picture either: measured on 2.52, a screenshot arrives with no types, a browser's "copy image" as
+  `text/html` alone, a file copied in a file manager as its path. `pasted_picture` in `src/lib.rs`
+  reads the clipboard on the main thread, where GTK's clipboard and its pixbufs live, and answers
+  with PNG bytes or the copied picture file's own bytes; on the other platforms it answers with
+  nothing, because their webviews hand the picture over themselves.
+- **The CSP's `img-src` carries `blob:`** because a note's pictures are drawn from object URLs made
+  from the bytes in PGlite. Without it they are blocked in this window only: the web build declares
+  no CSP of its own.
 - **Every Tauri plugin arrives with the feature that asked for it.** `Cargo.toml` says which feature
   that was, on the line above the dependency. A plugin added speculatively is a permission the
   reader granted for nothing.

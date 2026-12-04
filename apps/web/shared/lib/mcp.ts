@@ -1,4 +1,4 @@
-import { buildTree } from "@echo/core";
+import { buildTree, withoutImages } from "@echo/core";
 import { categorySchema, folderSchema, type Note, taskSchema } from "@echo/types";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -74,7 +74,9 @@ const when = z.iso.datetime().nullable();
 const summarize = (note: Note) => ({
   id: note.id,
   title: note.title,
-  excerpt: note.content.slice(0, 240),
+  // Words only: an assistant has no way to open `img:<id>`. The full content keeps the references,
+  // so a note an assistant edits and writes back keeps its pictures.
+  excerpt: withoutImages(note.content).slice(0, 240),
   folderId: note.folderId,
   archived: note.archivedAt !== null,
   createdAt: note.createdAt,

@@ -1,6 +1,6 @@
 "use client";
 
-import { deriveTitle } from "@echo/core";
+import { deriveTitle, withoutImages } from "@echo/core";
 import type { LearnedRule } from "@echo/learning";
 import { parse } from "@echo/parser";
 import type { Category, LearningEventCreate, Note } from "@echo/types";
@@ -26,6 +26,12 @@ import { SlashMenu } from "@/shared/_components/slash-menu";
 import { slashOptionId } from "@/shared/_components/slash-option";
 import { useCompletion } from "@/shared/lib/completion";
 import { copy } from "@/shared/lib/i18n";
+import {
+  type Pictures,
+  pictureHandlers,
+  placePictures,
+  takeDroppedPictures,
+} from "@/shared/lib/images";
 import { isRedoChord, isUndoChord } from "@/shared/lib/shortcuts";
 import type { SlashCommand } from "@/shared/lib/slash";
 import { numeric } from "@/shared/lib/styles";
@@ -34,6 +40,7 @@ import { useSlash } from "@/shared/lib/use-slash";
 
 const MAX_HEIGHT = 420;
 const DRAFT_SETTLE_MS = 400;
+const NOTICE_MS = 2600;
 
 export type CapturedTask = { title: string; dueAt: Date | null };
 
@@ -54,7 +61,8 @@ const MENU_ID = "composer-commands";
 const WRITING =
   "w-full resize-none bg-transparent px-5 pt-4 pb-2 text-base leading-7 sm:text-[0.975rem]";
 
-const countWords = (text: string): number => text.trim().split(/\s+/).length;
+// A draft that is only a picture has no words, not one.
+const countWords = (text: string): number => text.split(/\s+/).filter(Boolean).length;
 
 /**
  * The capture surface, in both of its positions: centred on the home screen, docked at the bottom of
@@ -124,12 +132,50 @@ export const Composer = ({
   const [commanded, setCommanded] = useState<Commanded>(NOTHING_COMMANDED);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const completion = useCompletion(textarea, complete);
+  /** Something the box has to say for a moment. Carries when, so saying it twice reads as twice. */
+  const [notice, setNotice] = useState<{ text: string; at: number } | null>(null);
+
+  const say = useCallback((text: string) => {
+    const at = performance.now();
+    setNotice({ text, at });
+    setTimeout(() => setNotice((current) => (current?.at === at ? null : current)), NOTICE_MS);
+  }, []);
 
   /** Every change a person made, which is the only kind worth being able to take back. */
-  const edit = (text: string, caret: number) => {
+  const edit = useCallback((text: string, caret: number) => {
     history.current = record(history.current, { text, caret }, Date.now());
     setDraft(text);
-  };
+  }, []);
+
+  /**
+   * Pictures still being read or shrunk. The note waits for them: sent before they land, it would go
+   * without them and they would turn up in the next draft.
+   */
+  const placing = useRef(0);
+
+  // Stable, like `edit` and `say` under it, so the desktop drop below is listened for once.
+  const addPictures = useCallback(
+    (files: Pictures) => {
+      placing.current += 1;
+      void placePictures(
+        files,
+        textarea,
+        (text, caret) => {
+          edit(text, caret);
+          requestAnimationFrame(() => textarea.current?.setSelectionRange(caret, caret));
+        },
+        () => say(copy().editor.imageFailed),
+      ).finally(() => {
+        placing.current -= 1;
+      });
+    },
+    [edit, say],
+  );
+
+  useEffect(
+    () => takeDroppedPictures(textarea, addPictures, () => say(copy().editor.imageFailed)),
+    [addPictures, say],
+  );
 
   /** Puts a step on screen, caret and all. False when there was no step to take. */
   const walk = (next: History | null): boolean => {
@@ -225,10 +271,11 @@ export const Composer = ({
   // Detection rides a deferred copy of the draft: React finishes the keystroke first and parses when
   // it has a moment. On a 5k-character note that is ~6ms of work per character rather than ~0.
   const deferredDraft = useDeferredValue(draft);
-  const signals = useMemo(() => readSignals(parse(deferredDraft)), [deferredDraft]);
+  // Read without its pictures, the way the note will be once it is stored: an id is not a word.
+  const signals = useMemo(() => readSignals(parse(withoutImages(deferredDraft))), [deferredDraft]);
 
   useEffect(() => {
-    const timer = setTimeout(() => onDraft(draft), DRAFT_SETTLE_MS);
+    const timer = setTimeout(() => onDraft(withoutImages(draft)), DRAFT_SETTLE_MS);
     return () => clearTimeout(timer);
   }, [draft, onDraft]);
 
@@ -277,9 +324,10 @@ export const Composer = ({
 
   const commit = () => {
     if (!filled) return;
+    if (placing.current > 0) return say(words.pictureNotReady);
     // Parsed again at the moment of sending: the deferred copy the chips were drawn from may be a
     // keystroke behind, and a task is made from what was actually written.
-    const parsed = parse(draft);
+    const parsed = parse(withoutImages(draft));
     const task = parsed.tasks[0];
     // On by default. Echo acts on what it read, and the writer's job is to say when it is wrong —
     // a chip that has to be pressed before anything happens is a to-do list with extra steps.
@@ -297,7 +345,8 @@ export const Composer = ({
     const filed =
       commanded.task || (task !== undefined && wanted("task-phrase"))
         ? {
-            title: task?.text ?? deriveTitle(draft),
+            // A draft that is only a picture has no words to name it by, and a task needs a name.
+            title: task?.text || deriveTitle(draft) || copy().common.untitled,
             dueAt: commanded.dueAt ?? (when && wanted("deadline-phrase") ? when.date : null),
           }
         : undefined;
@@ -399,6 +448,7 @@ export const Composer = ({
               completion.refresh();
               slash.refresh();
             }}
+            {...pictureHandlers(addPictures)}
             onKeyDown={onKeyDown}
             role="combobox"
             aria-expanded={slash.open}
@@ -406,7 +456,7 @@ export const Composer = ({
             aria-autocomplete="list"
             aria-activedescendant={slash.open ? slashOptionId(MENU_ID, slash.active) : undefined}
             rows={1}
-            spellCheck={false}
+            spellCheck
             placeholder={docked ? words.writeAnother : words.writeAnything}
             className={`relative ${WRITING} outline-none placeholder:text-muted-foreground`}
           />
@@ -427,17 +477,31 @@ export const Composer = ({
 
         <div className="flex items-center justify-between gap-3 px-5 pb-3">
           <div data-tour="signals" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            {/* One slot, three things it can be saying: what echo is, how much has been written, or
-                the way back from a note that has just gone. */}
+            {/* One slot, four things it can be saying: a picture that could not be added, what echo
+                is, how much has been written, or the way back from a note that has just gone. */}
             <p
-              key={completion.ghost ? "complete" : filled ? "count" : undoLabel ? "undo" : "idle"}
+              key={
+                notice
+                  ? `notice-${notice.at}`
+                  : completion.ghost
+                    ? "complete"
+                    : filled
+                      ? "count"
+                      : undoLabel
+                        ? "undo"
+                        : "idle"
+              }
               className="animate-settle"
             >
               <Label>
-                {completion.ghost ? (
+                {notice ? (
+                  <span role="status" className="text-foreground/70">
+                    {notice.text}
+                  </span>
+                ) : completion.ghost ? (
                   <span className="text-foreground/70">{words.tabToComplete}</span>
                 ) : filled ? (
-                  words.words(countWords(draft))
+                  words.words(countWords(withoutImages(draft)))
                 ) : undoLabel ? (
                   <span className="text-foreground/70">{words.sentTakeBack(undoLabel)}</span>
                 ) : (

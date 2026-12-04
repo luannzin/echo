@@ -993,6 +993,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "fastembed",
+ "gtk",
  "rmcp",
  "serde",
  "serde_json",
@@ -1005,6 +1006,7 @@ dependencies = [
  "tower-service",
  "ureq",
  "uuid",
+ "webkit2gtk",
 ]
 
 [[package]]

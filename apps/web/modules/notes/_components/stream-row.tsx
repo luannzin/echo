@@ -1,5 +1,6 @@
 "use client";
 
+import { withoutImages } from "@echo/core";
 import type { Note } from "@echo/types";
 import { ArrowUpRight } from "lucide-react";
 import { memo } from "react";
@@ -90,7 +91,7 @@ export const StreamRow = memo(
         />
       </div>
       <p className="mt-1.5 whitespace-pre-wrap text-pretty text-base leading-7 sm:text-[0.95rem]">
-        {note.content}
+        {withoutImages(note.content)}
       </p>
     </article>
   ),

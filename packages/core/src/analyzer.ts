@@ -2,6 +2,7 @@ import type { Embedder } from "@echo/embeddings";
 import { detectMentions } from "@echo/parser";
 import type { Clock } from "./clock";
 import type { EventBus } from "./events";
+import { withoutImages } from "./images";
 import type { EmbeddingRepository, NoteRepository, TemporalRepository } from "./ports";
 
 /**
@@ -76,7 +77,7 @@ export const createAnalyzer = ({
             if (loaded.length === 0) continue;
 
             const vectors = await embedder.embedMany(
-              loaded.map((note) => `${note.title}\n\n${note.content}`),
+              loaded.map((note) => `${note.title}\n\n${withoutImages(note.content)}`),
             );
 
             for (const [offset, note] of loaded.entries()) {
@@ -134,7 +135,7 @@ export const createAnalyzer = ({
             const at = now?.() ?? new Date();
             // The note is read as of the moment it is read: "amanhã" means the day after the pass,
             // and re-reading an edited note re-reads it against the new day.
-            await temporal.put(noteId, detectMentions(note.content, at), at);
+            await temporal.put(noteId, detectMentions(withoutImages(note.content), at), at);
           }
         }
       } catch (cause) {

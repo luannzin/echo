@@ -8,6 +8,7 @@ import {
   folderPath,
   type ProjectBrief,
   whatChanged,
+  withoutImages,
 } from "@echo/core";
 import type { EmbedderStatus } from "@echo/embeddings";
 import { adjust, affinity, aliasKey, dismissed, type LearnedRule, ruleFor } from "@echo/learning";
@@ -555,7 +556,7 @@ const Page = () => {
       );
       setConcepts(
         echo.vocabulary
-          .conceptsOf(editing.content, 6)
+          .conceptsOf(withoutImages(editing.content), 6)
           .filter((concept) => {
             // A category the reader stated already says this; echo repeating it back is noise.
             if (named.has(concept.toLowerCase())) return false;
@@ -680,7 +681,7 @@ const Page = () => {
 
   useEffect(() => {
     if (!editing) return;
-    void findRelated(editing.content, editing.id);
+    void findRelated(withoutImages(editing.content), editing.id);
   }, [editing, findRelated]);
 
   /**
@@ -721,7 +722,7 @@ const Page = () => {
           const key = destinationKey(note, rules);
           if (answered.has(key)) continue;
           worked = true;
-          const [best] = await echo.retrieval.destinations(note.content, {
+          const [best] = await echo.retrieval.destinations(withoutImages(note.content), {
             folderOf: (noteId) => held.get(noteId)?.folderId ?? null,
             excludeNoteId: note.id,
             // A folder the reader keeps rejecting goes quiet. Nothing here can invent a suggestion
@@ -1349,7 +1350,7 @@ const Page = () => {
       const concepts: string[] = [];
       for (const concept of [
         ...conceptsOf(noteId),
-        ...(runtime.current?.vocabulary.conceptsOf(note.content, 4) ?? []),
+        ...(runtime.current?.vocabulary.conceptsOf(withoutImages(note.content), 4) ?? []),
       ]) {
         const key = concept.toLowerCase();
         if (seen.has(key)) continue;
@@ -1604,12 +1605,35 @@ const Page = () => {
     };
   }, [changeView, toggleNavigation, toggleIntelligence, undo]);
 
+  // A file dropped anywhere but a box that takes pictures would be opened by the browser tab in place
+  // of echo. A box that takes the drop has already cancelled it by the time it bubbles here. The
+  // desktop window never gets this far: Tauri takes every file drop before the page sees it.
+  useEffect(() => {
+    const refuse = (event: DragEvent) => {
+      if (event.defaultPrevented || !event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      if (event.type === "dragover") event.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", refuse);
+    window.addEventListener("drop", refuse);
+    return () => {
+      window.removeEventListener("dragover", refuse);
+      window.removeEventListener("drop", refuse);
+    };
+  }, []);
+
   const commands = paletteCommands({
     unfiledCount: unfiled.length,
     navigationOpen,
     intelligenceOpen,
     undoable: undoStack.at(-1)?.label,
-    onSaveCopy: editing === null ? undefined : () => void saveCopy(editing.title, editing.content),
+    onSaveCopy:
+      editing === null
+        ? undefined
+        : (format) =>
+            void saveCopy(editing.title, editing.content, format).catch((cause) =>
+              console.error("[echo] the copy could not be written:", cause),
+            ),
     onView: changeView,
     onNewFolder: startNewFolder,
     onNewCategory: startNewCategory,

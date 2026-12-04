@@ -38,6 +38,15 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 # The MCP bearer token, which only has to be unguessable.
 uuid = { version = "1", features = ["v4"] }
 
+# Spell checking on Linux. WebKitGTK ships it switched off, and `spellcheck` in the page does nothing
+# until the web context is told to check and in which languages. The same version wry already links,
+# so this adds no second copy of WebKit — only the handle to reach it.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "2.0"
+# Pasting a picture on Linux: WebKitGTK hands the page none, so the clipboard is read through GTK
+# (`pasted_picture` in `src/lib.rs`). The version tao and wry already link, so nothing new is built.
+gtk = "0.18"
+
 [profile.release]
 opt-level = "s"
 lto = true
